@@ -1,0 +1,231 @@
+﻿using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using Verse;
+
+namespace StoryRecognition
+{
+
+    public static class PreprocessJsonParser
+    {
+        // Matches one JSON string token, including its surrounding quotes,
+        // correctly handling escaped quotes/backslashes inside it
+        // (so `"he said \"hi\""` is treated as ONE token, not three).
+        // Every field-specific pattern below is built on top of this.
+        private const string JsonStringToken = "\"(?:[^\"\\\\]|\\\\.)*\"";
+
+        /// <summary>
+        /// Extracts unique_logs : [ ... ] -- bounded up to the next known
+        /// key ("counts") rather than the next literal ']', so a log line
+        /// containing a literal ']' character can't truncate the match early.
+        /// </summary>
+        public static List<string> ExtractUniqueLogs(string json)
+        {
+            var match = Regex.Match(
+                json,
+                "\"unique_logs\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"visibility\"",
+                RegexOptions.Singleline);
+
+            return ExtractStringTokens(match);
+        }
+
+        /// <summary>
+        /// Extracts counts : { "log text": 3, ... } -- bounded up to the
+        /// next known key ("unique_logs_after_filtering").
+        /// </summary>
+        public static Dictionary<string, int> ExtractCounts(string json)
+        {
+            var result = new Dictionary<string, int>();
+
+            var objectMatch = Regex.Match(
+                json,
+                "\"counts\"\\s*:\\s*\\{(?<body>.*?)\\}\\s*,\\s*\"unique_logs\"",
+                RegexOptions.Singleline);
+
+            if (!objectMatch.Success)
+                return result;
+
+            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>-?\\d+)";
+
+            foreach (Match pair in Regex.Matches(objectMatch.Groups["body"].Value, pairPattern))
+            {
+                string key = UnescapeJsonString(pair.Groups["key"].Value);
+                int value = int.Parse(pair.Groups["value"].Value);
+                result[key] = value;
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Extracts unique_logs_after_filtering : [ ... ] -- bounded up to
+        /// the next known key ("most_anomalous_log").
+        /// </summary>
+        public static List<string> ExtractUniqueLogsAfterFiltering(string json)
+        {
+            var match = Regex.Match(
+                json,
+                "\"visibility\"\\s*:\\s*\\{.*?\\}\\s*,\\s*\"unique_logs_after_filtering\"\\s*:\\s*\\[(?<body>.*?)\\]",
+                RegexOptions.Singleline);
+
+            return ExtractStringTokens(match);
+        }
+
+        private static List<string> ExtractStringTokens(Match arrayMatch)
+        {
+            var result = new List<string>();
+            if (!arrayMatch.Success)
+                return result;
+
+            foreach (Match token in Regex.Matches(arrayMatch.Groups["body"].Value, JsonStringToken))
+            {
+                result.Add(UnescapeJsonString(token.Value));
+            }
+            return result;
+        }
+
+        // Bounded up to the next known key, same pattern as the existing extractors.
+
+        public static Dictionary<string, string> ExtractVisibility(string json)
+        {
+            var result = new Dictionary<string, string>();
+
+            var objectMatch = Regex.Match(
+                json,
+                "\"visibility\"\\s*:\\s*\\{(?<body>.*?)\\}\\s*,\\s*\"unique_logs_after_filtering\"",
+                RegexOptions.Singleline);
+
+            if (!objectMatch.Success)
+            {
+                Log.Warning("[IGN_P] [ExtractVisibility] No match");
+                return result;
+            }
+
+            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>{JsonStringToken})";
+
+            foreach (Match pair in Regex.Matches(objectMatch.Groups["body"].Value, pairPattern))
+            {
+                string key = UnescapeJsonString(pair.Groups["key"].Value);
+                string value = UnescapeJsonString(pair.Groups["value"].Value);
+
+                result[key] = value;
+            }
+
+            return result;
+        }
+
+        public static List<string> ExtractFinalLogPoolShort(string json)
+        {
+            var match = Regex.Match(
+                json,
+                "\"final_log_pool_short\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"final_log_pool_full\"",
+                RegexOptions.Singleline);
+            return ExtractStringTokens(match);
+        }
+
+        public static List<string> ExtractFinalLogPoolLabels(string json)
+        {
+            var match = Regex.Match(
+                json,
+                "\"final_log_pool_labels\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"error\"",
+                RegexOptions.Singleline);
+            return ExtractStringTokens(match);
+        }
+
+        // "error" is either `null` or a quoted string -- returns null for the former.
+        public static string ExtractError(string json)
+        {
+            var match = Regex.Match(
+                json,
+                $"\"error\"\\s*:\\s*(?<value>null|{JsonStringToken})",
+                RegexOptions.Singleline);
+
+            if (!match.Success)
+                return null;
+
+            string value = match.Groups["value"].Value;
+            return value == "null" ? null : UnescapeJsonString(value);
+        }
+
+        // "mode" is either `dialogue` or 'narrative'.
+        public static string ExtractMode(string json)
+        {
+            var match = Regex.Match(
+                json,
+                $"\"mode\"\\s*:\\s*(?<value>null|{JsonStringToken})",
+                RegexOptions.Singleline);
+
+            if (!match.Success)
+                return null;
+
+            string value = match.Groups["value"].Value;
+            return value == "null" ? null : UnescapeJsonString(value);
+        }
+
+        // story is either null or a JSON string -- same pattern as ExtractError.
+        public static string ExtractStory(string json)
+        {
+            var match = Regex.Match(
+                json,
+                $"\"story\"\\s*:\\s*(?<value>null|{JsonStringToken})",
+                RegexOptions.Singleline);
+
+            if (!match.Success)
+                return null;
+
+            string value = match.Groups["value"].Value;
+            return value == "null" ? null : UnescapeJsonString(value);
+        }
+
+        /// <summary>
+        /// Un-escapes a JSON string TOKEN (including its surrounding quotes)
+        /// back into its literal text value (\" -> ", \n -> newline, etc.).
+        /// </summary>
+        public static string UnescapeJsonString(string jsonStringToken)
+        {
+            string inner = jsonStringToken.Substring(1, jsonStringToken.Length - 2);
+            var sb = new StringBuilder(inner.Length);
+
+            for (int i = 0; i < inner.Length; i++)
+            {
+                char c = inner[i];
+                if (c == '\\' && i + 1 < inner.Length)
+                {
+                    char next = inner[i + 1];
+                    switch (next)
+                    {
+                        case '"': sb.Append('"'); i++; break;
+                        case '\\': sb.Append('\\'); i++; break;
+                        case '/': sb.Append('/'); i++; break;
+                        case 'n': sb.Append('\n'); i++; break;
+                        case 't': sb.Append('\t'); i++; break;
+                        case 'r': sb.Append('\r'); i++; break;
+                        case 'b': sb.Append('\b'); i++; break;
+                        case 'f': sb.Append('\f'); i++; break;
+                        case 'u' when i + 5 < inner.Length:
+                            string hex = inner.Substring(i + 2, 4);
+                            if (ushort.TryParse(hex, System.Globalization.NumberStyles.HexNumber,
+                                                 System.Globalization.CultureInfo.InvariantCulture, out ushort code))
+                            {
+                                sb.Append((char)code);
+                                i += 5;
+                            }
+                            else
+                            {
+                                sb.Append(c);
+                            }
+                            break;
+                        default:
+                            sb.Append(c);
+                            break;
+                    }
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+    }
+}
