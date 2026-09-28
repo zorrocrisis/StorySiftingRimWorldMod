@@ -152,7 +152,7 @@ namespace StoryRecognition
                 }
                 else if (pythonMode == PythonMode.PreprocessAndSelect)
                 {
-                    string preprocessJson = await RunPythonPreprocessAndSelect(completeLogFilePath, charactersBiosPath, ncdThreshold: 0);
+                    string preprocessJson = await RunPythonPreprocessAndSelect(completeLogFilePath, charactersBiosPath, ncdThreshold: 0, targetCount:5, control: "target_count");
 
                     if (preprocessJson == null)
                     {

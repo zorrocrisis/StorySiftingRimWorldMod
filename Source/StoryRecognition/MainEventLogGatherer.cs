@@ -60,8 +60,12 @@ namespace StoryRecognition
         // Python bridge
         PythonBridge pythonBridge;
 
+        // Story support
+        DialogueManager dialogueManager;
+        SpeechBubbleManager speechBubbleManager;
+
 #if ENABLE_SUPPORT
-        private const int DialogueCheckIntervalTicks = 250; // ~4 sec at normal speed
+        private const int DialogueCheckIntervalTicks = 1000; // ~6 sec at normal speed
 #endif 
         public override string ModIdentifier => "StoryRecognition";
 
@@ -69,7 +73,7 @@ namespace StoryRecognition
         {
             base.MapLoaded(map);
 
-            InitializeAuxiliaryVariables();
+            InitializeModSetup();
 
         }
 
@@ -96,16 +100,14 @@ namespace StoryRecognition
 
 #if ENABLE_SUPPORT
             if (currentTick % DialogueCheckIntervalTicks == 0)
-                TryTriggerProximityDialogue();
+                dialogueManager.TryTriggerProximityDialogue();
 #endif
         }
 
 
         public override void FixedUpdate()
         {
-            #if !ENABLE_DEMO
-            Evaluation10MinuteScenario();
-            #endif
+
         }
 
         // Trigger HUGS hotkey logic here
@@ -115,18 +117,6 @@ namespace StoryRecognition
 
             // Key press to get best narrative
             Event e = Event.current;
-
-#if !ENABLE_DEMO
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F10)
-            {
-                Messages.Message(new Message("[IGN_P] F10 pressed, wait a few seconds for blue notification...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-
-                CoroutineRunner.Instance.StartCoroutine(
-                    narrativeGenerator.GenerateNarrativeContentCoroutine(logFilePath, logFolder, visibilityTag: true, countTag: true, dialogue_only: false));
-            }
-#endif
 
 #if ENABLE_DEMO
             // Runs the dendrogram explorer (Python) for demo purposes
@@ -190,9 +180,9 @@ namespace StoryRecognition
                         pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
             }
 
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.RightAlt)
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.P)
             {
-                Messages.Message(new Message("[IGN_P] RightAlt pressed, generating dialogue from narrative...",
+                Messages.Message(new Message("[IGN_P] P pressed, generating dialogue from narrative...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 // Generate dialogue from a final log selection
@@ -208,7 +198,8 @@ namespace StoryRecognition
                 // Parse the dialogue lines into the in-memory cache once, right after
                 // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
                 // proximity trigger, etc.) then just reads from memory, no per-call file I/O.
-                DialogueManager.LoadFromFile(Path.Combine(logFolder, "dialogue_file.txt"));
+                dialogueManager.LoadDialogueFromFile(Path.Combine(logFolder, "dialogue_file.txt"));
+
             }
 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.H)
@@ -218,11 +209,19 @@ namespace StoryRecognition
 
                 Pawn somePawn = Find.ColonistBar.GetColonistsInOrder().RandomElement<Pawn>();
 
-                if (somePawn == null || !DialogueManager.TryShowDialogue(somePawn))
+                if (somePawn == null || !dialogueManager.TryShowDialogue(somePawn))
                 {
                     Messages.Message(new Message("[IGN_P] No dialogue available for that colonist.",
                         MessageTypeDefOf.NegativeHealthEvent));
                 }
+            }
+
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.K)
+            {
+                Messages.Message(new Message("[IGN_P] K pressed, showing available dialogue...",
+                                        MessageTypeDefOf.NegativeHealthEvent));
+
+                Current.Game.GetComponent<DialogueManager>().PrintAllKnowledge();
             }
 #endif
         }
@@ -232,53 +231,8 @@ namespace StoryRecognition
             base.WorldLoaded();
         }
 
-        /// <summary>
-        /// Fires one dialogue bubble per interval when two non-downed, non-dead colonists
-        /// on the same map are near each other and at least one has a cached line waiting.
-        /// </summary>
-        private void TryTriggerProximityDialogue()
-        {
-            List<Pawn> colonists = Find.ColonistBar.GetColonistsInOrder();
+     
 
-            for (int i = 0; i < colonists.Count; i++)
-            {
-                for (int j = i + 1; j < colonists.Count; j++)
-                {
-                    Pawn a = colonists[i], b = colonists[j];
-                    if (a == null || b == null || a.Dead || b.Dead || a.Downed || b.Downed) continue;
-                    if (!a.Spawned || !b.Spawned || a.Map != b.Map) continue;
-                    if (a.Position.DistanceTo(b.Position) > 4f) continue;
-
-                    if (DialogueManager.TryShowDialogue(a)) return; // one bubble per check, avoid spam
-                    if (DialogueManager.TryShowDialogue(b)) return;
-                }
-            }
-        }
-
-        /// <summary>Legacy evaluation-mode trigger: fires the narrative pipeline automatically after playTimeInMinutes of play. Unused while ENABLE_DEMO is active (see FixedUpdate).</summary>
-        private void Evaluation10MinuteScenario()
-        {
-            if (!hasAskedForNarrative && IsMapLoaded)
-            {
-                if ((Time.time - startingTimeInSeconds) / 60.0f >= playTimeInMinutes)
-                {
-                    hasAskedForNarrative = true;
-
-                   //WIP
-                   // Messages.Message(new Message("Generating a story...",
-                   //                        MessageTypeDefOf.NegativeHealthEvent));
-
-                    CoroutineRunner.Instance.StartCoroutine(
-                    narrativeGenerator.GenerateNarrativeContentCoroutine(logFilePath, logFolder, visibilityTag: true, countTag: true));
-
-                    /*
-                    Pipeline pipeline = SetupBestModelPipeline();
-                    CoroutineRunner.Instance.StartCoroutine(
-                        narrativeGenerator.GenerateNarrativeCoroutine(clusterPipeline, logFilePath, logFolder));
-                    */
-                }
-            }
-        }
 
         /// <summary>
         /// Screen-space visibility check for a world position — used to tag each log
@@ -397,7 +351,7 @@ namespace StoryRecognition
         }
 
         /// <summary>Resets per-session state and constructs the pipeline components (NarrativeGenerator, PythonBridge) for a newly loaded map.</summary>
-        private void InitializeAuxiliaryVariables()
+        private void InitializeModSetup()
         {
             IsMapLoaded = false;
 
@@ -411,6 +365,12 @@ namespace StoryRecognition
             pythonBridge = new PythonBridge();
 
             SetupFilePaths();
+
+            // At least one of the two pawns must have a cached line available
+            dialogueManager = Current.Game.GetComponent<DialogueManager>();
+            speechBubbleManager = Current.Game.GetComponent<SpeechBubbleManager>();
+
+            dialogueManager.ConnectToSpeechBubbleManager(speechBubbleManager);
         }
 #endregion
 

@@ -134,7 +134,7 @@ namespace StoryRecognition
             // Parse the dialogue lines into the in-memory cache once, right after
             // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
             // proximity trigger, etc.) then just reads from memory, no per-call file I/O.
-            DialogueManager.LoadFromFile(dialogueFilePath);
+            Current.Game.GetComponent<DialogueManager>().LoadDialogueFromFile(dialogueFilePath);
 
         }
 
