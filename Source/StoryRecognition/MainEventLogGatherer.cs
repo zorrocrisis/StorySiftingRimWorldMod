@@ -202,20 +202,6 @@ namespace StoryRecognition
 
             }
 
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.H)
-            {
-                Messages.Message(new Message("[IGN_P] H pressed, trying bubble...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                Pawn somePawn = Find.ColonistBar.GetColonistsInOrder().RandomElement<Pawn>();
-
-                if (somePawn == null || !dialogueManager.TryShowDialogue(somePawn))
-                {
-                    Messages.Message(new Message("[IGN_P] No dialogue available for that colonist.",
-                        MessageTypeDefOf.NegativeHealthEvent));
-                }
-            }
-
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.K)
             {
                 Messages.Message(new Message("[IGN_P] K pressed, showing available dialogue...",

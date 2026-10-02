@@ -52,13 +52,16 @@ namespace StoryRecognition
             Log.Warning($"[IGN_P] [DialogueManager] Loading dialogue: {rawText}");
 
             var regex = new Regex(
-            @"\\?""colonist\\?""\s*:\s*\\?""(?<colonist>.*?)\\?""\s*,\s*\\?""line\\?""\s*:\s*\\?""(?<line>.*?)\\?""",
+                @"\\?""colonist\\?""\s*:\s*\\?""(?<colonist>.*?)\\?""\s*,\s*" +
+                @"\\?""line\\?""\s*:\s*\\?""(?<line>.*?)\\?""\s*,\s*" +
+                @"\\?""reported\\?""\s*:\s*\\?""(?<reported>.*?)\\?""",
                 RegexOptions.Singleline);
 
             foreach (Match match in regex.Matches(rawText))
             {
                 string colonist = match.Groups["colonist"].Value;
                 string line = match.Groups["line"].Value;
+                string reported = match.Groups["reported"].Value;
 
                 // Add dialogue as a witnessed event to the gossip tracker, so it can be propagated to other pawns
                 foreach (Pawn c in Find.ColonistBar.GetColonistsInOrder())
@@ -66,7 +69,7 @@ namespace StoryRecognition
                     if (c.Name.ToStringFull == colonist)
                     {
 
-                        RecordDialogue(c, Find.UniqueIDsManager.GetNextLogID().ToString(), line);
+                        RecordDialogue(c, Find.UniqueIDsManager.GetNextLogID().ToString(), line, reported);
 
 
                         // DEBUGGING --- WIP -- DELETE
@@ -89,28 +92,6 @@ namespace StoryRecognition
                 && GetAvailableDialogue(pawn).Count > 0;
         }
 
-
-        // REFACTOR - WIP - DELETE THIS LATER - DEBUGGING
-        /// <summary>Shows and consumes (removes) pawn's next cached line, if any. Returns false if none available.</summary>
-        public bool TryShowDialogue(Pawn pawn)
-        {
-
-            if (!HasDialogueAvailable(pawn)) return false;
-
-            DialogueRecord record = GetAvailableDialogue(pawn)[0];
-            GetAvailableDialogue(pawn).RemoveAt(0); // consume so it isn't repeated
-
-            string formattedDialogueLine = record.EventSummary.Replace("[N]", "PEOPLE");
-
-            speechBubbleManager
-                .ShowBubble(pawn, formattedDialogueLine, durationTicks: 60 + formattedDialogueLine.Length * 10);
-
-
-            // Make sure the dialogue also becomes a part of the logs
-            LogDialogue(pawn, record);
-
-            return true;
-        }
 
         /// <summary>
         /// Fires one dialogue bubble per interval when two non-downed, non-dead colonists
@@ -142,7 +123,7 @@ namespace StoryRecognition
                     }
 
                     // Exchange the dialogue line from the talker to the listener, if any is available
-                    DialogueRecord availableDialogueline = ChooseSingleFromShareableDialogue(mainTalker);
+                    DialogueRecord availableDialogueline = ChooseSingleFromShareableDialogue(mainTalker, mainListener);
 
                     if (availableDialogueline == null)
                     {
@@ -158,7 +139,11 @@ namespace StoryRecognition
 
                     // Show the dialogue and the listener's generic response, and propagate the dialogue to the common log pool
                     ShowDialogueAndReply(mainTalker, mainListener, formattedDialogueLine);
-                    PropagateToCommonLogPool(mainTalker, availableDialogueline);
+                    PropagateToCommonLogPool(mainTalker, mainListener, availableDialogueline);
+
+                    // Make sure the dialogue also becomes a part of the logs
+                    availableDialogueline.EventSummary = formattedDialogueLine; // Update the EventSummary to the formatted version for logging
+                    LogDialogue(mainTalker, mainListener, availableDialogueline);
 
 
                     // DEBUG -- WIP -- DELETE THIS LATER
@@ -227,21 +212,22 @@ namespace StoryRecognition
                     .ShowBubble(pawn, line, durationTicks: durationTicks);
         }
 
-        private void LogDialogue(Pawn pawn, DialogueRecord dialogueRecord)
+        private void LogDialogue(Pawn mainSpeaker, Pawn mainListener, DialogueRecord dialogueRecord)
         { 
-            string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{pawn.Position}_ID_S{dialogueRecord.EventId}_Actors_{pawn.Name.ToStringShort}_FullInfo_{pawn.Name} said '{dialogueRecord.EventSummary}'";
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(pawn.Position));
+            string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name} said '{dialogueRecord.EventSummary}'";
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));
             Log.Message(info);
         }
 
-        public void RecordDialogue(Pawn pawn, string eventId, string summary)
+        public void RecordDialogue(Pawn pawn, string eventId, string summary, string reportedVersion)
         {
             GetOrCreateDialogue(pawn.ThingID).Add(new DialogueRecord
             {
                 EventId = eventId,
                 EventSummary = summary,
                 SourcePawnId = null,
-                TickLearned = Find.TickManager.TicksGame
+                TickLearned = Find.TickManager.TicksGame,
+                ReportedVersion = reportedVersion
             });
         }
 
@@ -250,7 +236,7 @@ namespace StoryRecognition
             cachedDialogueLines.TryGetValue(pawn.ThingID, out var list) ? list : new List<DialogueRecord>();
 
 
-        public DialogueRecord ChooseSingleFromShareableDialogue(Pawn sourcePawn)
+        public DialogueRecord ChooseSingleFromShareableDialogue(Pawn sourcePawn, Pawn targetPawn)
         {
             // Get available dialogue lines from source pawn
             List<DialogueRecord> originalDialogueLines = GetAvailableDialogue(sourcePawn);
@@ -261,12 +247,12 @@ namespace StoryRecognition
             }
             else if (originalDialogueLines.Empty())
             {
-                return ChooseRandomFromCommonPool(sourcePawn);
+                return ChooseRandomFromCommonPool(sourcePawn, targetPawn);
             }
             else
             {
                 // Determine the base rate for selecting original vs common dialogue
-                float base_rate = 0.5f; // Default base rate
+                float base_rate = 0.2f; // Default base rate
 
                 // Randomly select between original and common dialogue based on the adjusted base rate
                 bool selectOriginal = UnityEngine.Random.value < base_rate;
@@ -277,7 +263,7 @@ namespace StoryRecognition
                 }
                 else
                 {
-                    return ChooseRandomFromCommonPool(sourcePawn);
+                    return ChooseRandomFromCommonPool(sourcePawn, targetPawn);
                 }
             }
 
@@ -290,10 +276,13 @@ namespace StoryRecognition
                 .ToList()[0];
         }
 
-        private DialogueRecord ChooseRandomFromCommonPool(Pawn sourcePawn)
+        private DialogueRecord ChooseRandomFromCommonPool(Pawn sourcePawn, Pawn targetPawn)
         {
+            // We don't want the source pawn to repeat their own lines, so we filter them out from the common pool
+            // We don't want the reported line to be directed at the target pawn who originally the vocative
             List<DialogueRecord> dialoguesNotFromSourcePawn = commonDialoguePool
                             .Where(d => d.SourcePawnId != sourcePawn.ThingID)
+                            .Where(d => d.TargetPawnId != targetPawn.ThingID)
                             .ToList();
 
             UnityEngine.Random random = new UnityEngine.Random();
@@ -337,17 +326,18 @@ namespace StoryRecognition
             return;
         }
 
-        private void PropagateToCommonLogPool(Pawn mainTalker, DialogueRecord dialogueRecord)
+        private void PropagateToCommonLogPool(Pawn mainTalker, Pawn mainListener, DialogueRecord dialogueRecord)
         {
-            string reportedSpeechLine = dialogueRecord.EventSummary.Replace("Hey [N], ", $"{mainTalker.Name.ToStringShort} said: \'");
-            reportedSpeechLine += $"\'";
+            string reportedSpeechLine = dialogueRecord.ReportedVersion;
 
             DialogueRecord reportedDialogueRecord = new DialogueRecord
             {
                 EventId = Find.UniqueIDsManager.GetNextLogID().ToString(), // should we update with new id - yes!
                 EventSummary = reportedSpeechLine,
                 SourcePawnId = mainTalker.ThingID,
-                TickLearned = Find.TickManager.TicksGame
+                TickLearned = Find.TickManager.TicksGame,
+                ReportedVersion = reportedSpeechLine,
+                TargetPawnId = mainListener.ThingID
             };
 
             AddToCommonDialoguePool(reportedDialogueRecord);

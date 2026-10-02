@@ -16,6 +16,8 @@ namespace StoryRecognition
         public string EventSummary;   // short text, same shape as your existing log lines
         public string SourcePawnId;   // who told them; null if witnessed directly
         public int TickLearned;
+        public string ReportedVersion; // reported speech version
+        public string TargetPawnId;   // who the speech was directed to
 
         public void ExposeData()
         {
