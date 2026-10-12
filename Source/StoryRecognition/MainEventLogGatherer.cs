@@ -10,7 +10,7 @@
 
 // ENABLE DEMO HERE
 //#define ENABLE_DEMO
-#define ENABLE_DEMO_TESTING
+//#define ENABLE_DEMO_TESTING
 #define ENABLE_SUPPORT
 
 
@@ -49,8 +49,6 @@ namespace StoryRecognition
         static bool timerStarted;
         static int lastBattleEntryTimestamp;
 
-        // Pipeline variables
-        NarrativeGenerator narrativeGenerator;
 
         // #2 Pilot Study auxiliary variables
         static float startingTimeInSeconds = 0; 
@@ -65,7 +63,8 @@ namespace StoryRecognition
         SpeechBubbleManager speechBubbleManager;
 
 #if ENABLE_SUPPORT
-        private const int DialogueCheckIntervalTicks = 1000; // ~6 sec at normal speed
+        private const int DialogueCheckIntervalTicks = 15 * 60; // 1 second = 60 ticks, so 15 seconds = 900 ticks
+        private int nextDialogueCheck = 0;
 #endif 
         public override string ModIdentifier => "StoryRecognition";
 
@@ -99,15 +98,25 @@ namespace StoryRecognition
 #endif
 
 #if ENABLE_SUPPORT
-            if (currentTick % DialogueCheckIntervalTicks == 0)
+            //if (currentTick % DialogueCheckIntervalTicks == 0)
+            //    dialogueManager.TryTriggerProximityDialogue();
+
+
+            // Not using Time.time because it still runs when the game is paused,
+            // which can lead to multiple dialogues being triggered in a row when the player unpauses.
+            if (Find.TickManager.TicksGame >= nextDialogueCheck)
+            {
                 dialogueManager.TryTriggerProximityDialogue();
+                nextDialogueCheck = Find.TickManager.TicksGame + DialogueCheckIntervalTicks;
+            }
+
 #endif
         }
 
 
         public override void FixedUpdate()
         {
-
+            Support10MinuteSession();
         }
 
         // Trigger HUGS hotkey logic here
@@ -135,7 +144,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.FullDemo,hardcodedStory: true));
+                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
             }
 #endif
 #if ENABLE_DEMO_TESTING
@@ -145,8 +154,11 @@ namespace StoryRecognition
                 Messages.Message(new Message("[IGN_P] F9 pressed, selecting and processing...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
+
                 CoroutineRunner.Instance.StartCoroutine(
                     pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+
+
             }
             // Runs the dendrogram explorer (Python) for demo purposes
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F10)
@@ -165,9 +177,11 @@ namespace StoryRecognition
                 Messages.Message(new Message("[IGN_P] LeftControl pressed, generating narrative from logs...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
+
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
                         pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+
             }
 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.LeftAlt)
@@ -188,12 +202,14 @@ namespace StoryRecognition
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
                         pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+
             }
 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.L)
             {
                 Messages.Message(new Message("[IGN_P] L pressed, loading dialogue...",
                                         MessageTypeDefOf.NegativeHealthEvent));
+
 
                 // Parse the dialogue lines into the in-memory cache once, right after
                 // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
@@ -217,7 +233,22 @@ namespace StoryRecognition
             base.WorldLoaded();
         }
 
-     
+        private void Support10MinuteSession()
+        {
+            if (hasAskedForNarrative == false)
+            {
+                float elapsedTimeInSeconds = Time.time - startingTimeInSeconds;
+                if (elapsedTimeInSeconds >= playTimeInMinutes * 60)
+                {
+                    hasAskedForNarrative = true;
+                    Messages.Message(new Message($"[IGN_P] {playTimeInMinutes} minutes have passed, story support beginning...",
+                                            MessageTypeDefOf.NegativeHealthEvent));
+                  
+                }
+            }
+        }
+
+
 
 
         /// <summary>
@@ -340,8 +371,6 @@ namespace StoryRecognition
         private void InitializeModSetup()
         {
             IsMapLoaded = false;
-
-            narrativeGenerator = new NarrativeGenerator();
 
             // For evaluation only
             hasAskedForNarrative = false;

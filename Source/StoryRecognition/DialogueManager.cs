@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
+using Verse.Noise;
 
 namespace StoryRecognition
 {
@@ -17,7 +18,7 @@ namespace StoryRecognition
     {
         private readonly string[] genericAcknowledgements;
         private readonly List<DialogueRecord> commonDialoguePool = new List<DialogueRecord>();
-        private Dictionary<string, List<DialogueRecord>> cachedDialogueLines = new Dictionary<string, List<DialogueRecord>>();
+        private Dictionary<string, List<DialogueRecord>> uniqueDialogueLines = new Dictionary<string, List<DialogueRecord>>();
         private SpeechBubbleManager speechBubbleManager;
 
         public DialogueManager(Game game)
@@ -39,7 +40,7 @@ namespace StoryRecognition
         /// </summary>
         public void LoadDialogueFromFile(string path)
         {
-            cachedDialogueLines.Clear();
+            uniqueDialogueLines.Clear();
 
             if (!File.Exists(path))
             {
@@ -99,15 +100,13 @@ namespace StoryRecognition
         /// </summary>
         public void TryTriggerProximityDialogue()
         {
-            List<Pawn> colonists = Find.ColonistBar.GetColonistsInOrder();
+            List<Pawn> colonists = Find.ColonistBar.GetColonistsInOrder().InRandomOrder().ToList();
 
             for (int i = 0; i < colonists.Count; i++)
             {
                 for (int j = i + 1; j < colonists.Count; j++)
                 {
                     Pawn a = colonists[i], b = colonists[j];
-                    if (a == null || b == null || a.Dead || b.Dead || a.Downed || b.Downed) continue;
-                    if (!a.Spawned || !b.Spawned || a.Map != b.Map) continue;
 
                     // If colonists are close enough to each other (4 tiles), and the player is looking at them, trigger a dialogue bubble
                     if (!CanTriggerProximityDialogue(a, b))
@@ -190,12 +189,18 @@ namespace StoryRecognition
 
         private bool CanTriggerProximityDialogue(Pawn a, Pawn b)
         {
+            if (a == null || b == null || a.Dead || b.Dead || a.Downed || b.Downed) return false;
+            if (!a.Awake() || !b.Awake()) return false;
+            if (!a.Spawned || !b.Spawned || a.Map != b.Map) return false;
+
             return a.Position.DistanceTo(b.Position) <= 4f && DialogueHelper.AreColonistsBeingLookedAt(a, b);
         }
 
         private void ShowDialogueAndReply(Pawn mainTalker, Pawn mainListener, string formattedDialogueLine)
         {
             int durationTicks = 60 + formattedDialogueLine.Length * 10;
+
+            durationTicks = Mathf.Clamp(durationTicks, 60, 600); // Clamp duration between 1 and 10 seconds
 
             // Main speaker talks
             ShowDialogue(mainTalker, formattedDialogueLine, durationTicks);
@@ -233,7 +238,7 @@ namespace StoryRecognition
 
 
         public List<DialogueRecord> GetAvailableDialogue(Pawn pawn) =>
-            cachedDialogueLines.TryGetValue(pawn.ThingID, out var list) ? list : new List<DialogueRecord>();
+            uniqueDialogueLines.TryGetValue(pawn.ThingID, out var list) ? list : new List<DialogueRecord>();
 
 
         public DialogueRecord ChooseSingleFromShareableDialogue(Pawn sourcePawn, Pawn targetPawn)
@@ -252,7 +257,7 @@ namespace StoryRecognition
             else
             {
                 // Determine the base rate for selecting original vs common dialogue
-                float base_rate = 0.2f; // Default base rate
+                float base_rate = 0.75f; // Default base rate
 
                 // Randomly select between original and common dialogue based on the adjusted base rate
                 bool selectOriginal = UnityEngine.Random.value < base_rate;
@@ -279,26 +284,28 @@ namespace StoryRecognition
         private DialogueRecord ChooseRandomFromCommonPool(Pawn sourcePawn, Pawn targetPawn)
         {
             // We don't want the source pawn to repeat their own lines, so we filter them out from the common pool
-            // We don't want the reported line to be directed at the target pawn who originally the vocative
-            List<DialogueRecord> dialoguesNotFromSourcePawn = commonDialoguePool
+            // We don't want the reported line to be directed at the target pawn who was originally the vocative
+            List<DialogueRecord> dialogues = commonDialoguePool
                             .Where(d => d.SourcePawnId != sourcePawn.ThingID)
-                            .Where(d => d.TargetPawnId != targetPawn.ThingID)
+                            .Where(d => d.SourcePawnId != targetPawn.ThingID)
                             .ToList();
 
-            UnityEngine.Random random = new UnityEngine.Random();
-            return dialoguesNotFromSourcePawn[UnityEngine.Random.Range(0, dialoguesNotFromSourcePawn.Count)];
+            if (dialogues.Count == 0)
+                return null;
+
+            return dialogues[UnityEngine.Random.Range(0, dialogues.Count)];
         }
 
         private List<DialogueRecord> GetOrCreateDialogue(string pawnId)
         {
-            if (!cachedDialogueLines.TryGetValue(pawnId, out var list))
-                cachedDialogueLines[pawnId] = list = new List<DialogueRecord>();
+            if (!uniqueDialogueLines.TryGetValue(pawnId, out var list))
+                uniqueDialogueLines[pawnId] = list = new List<DialogueRecord>();
             return list;
         }
 
         public void PrintAllKnowledge()
         {
-            foreach (var kvp in cachedDialogueLines)
+            foreach (var kvp in uniqueDialogueLines)
             {
                 string pawnId = kvp.Key;
                 Pawn pawn = PawnsFinder.AllMaps_Spawned.FirstOrDefault(p => p.ThingID == pawnId);

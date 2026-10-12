@@ -73,11 +73,10 @@ namespace StoryRecognition
             string logFilePath,
             string logFolder,
             PythonMode pythonMode = PythonMode.FullDemo,
-            string generationMode = null,
-            bool hardcodedStory = false)
+            string generationMode = null)
         {
 
-            Task task = StartPythonAsync(logFilePath, logFolder, pythonMode, generationMode, hardcodedStory: hardcodedStory);
+            Task task = StartPythonAsync(logFilePath, logFolder, pythonMode, generationMode);
 
             while (!task.IsCompleted)
                 yield return null;
@@ -94,9 +93,10 @@ namespace StoryRecognition
             string logFilePath,
             string logFolder,
             PythonMode pythonMode = PythonMode.FullDemo,
-            string generationMode = null,
-            bool hardcodedStory = false) // DELETE THIS EVENTUALLY - ONLY FOR DEMO
+            string generationMode = null)
         {
+            float startingTime = Time.time;
+
 
             // Get structured logs from raw log data
             List<LogEvent> structuredLogs = await preprocessor.GetLogEventsAsync(logFilePath);
@@ -104,19 +104,8 @@ namespace StoryRecognition
             // Full logs = logFilePath (.txt)
             // Descriptions only = logFilePath_descriptionsonly (.txt)
 
-            // WIP --- DEMO ONLY --- !!!
-            string charactersBiosPath = "";
-            string completeLogFilePath = "";
-            if (!hardcodedStory)
-            {
-                charactersBiosPath = logFilePath.Replace(".txt", "_charactersbios.txt");
-                completeLogFilePath = logFilePath.Replace(".txt", "_complete.txt");
-            }
-            else
-            {
-                charactersBiosPath = "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\RimWorldWin64_Data\\StreamingAssets\\PotatoStory\\all_events_charactersbios.txt";
-                completeLogFilePath = "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\RimWorldWin64_Data\\StreamingAssets\\PotatoStory\\all_events_complete.txt";
-            }
+            string charactersBiosPath = logFilePath.Replace(".txt", "_charactersbios.txt");
+            string completeLogFilePath = logFilePath.Replace(".txt", "_complete.txt");
 
             try
             {
@@ -152,7 +141,7 @@ namespace StoryRecognition
                 }
                 else if (pythonMode == PythonMode.PreprocessAndSelect)
                 {
-                    string preprocessJson = await RunPythonPreprocessAndSelect(completeLogFilePath, charactersBiosPath, ncdThreshold: 0, targetCount:5, control: "target_count");
+                    string preprocessJson = await RunPythonPreprocessAndSelect(completeLogFilePath, charactersBiosPath, ncdThreshold: 0.6f, targetCount:20, control: "target_count", strategy: "least_frequent");
 
                     if (preprocessJson == null)
                     {
@@ -251,6 +240,8 @@ namespace StoryRecognition
             {
                 Log.Warning($"[IGN_P] Python calling failed: {ex}");
             }
+
+            Log.Warning($"[IGN_P] Took {Time.time - startingTime}");
         }
 
         /// <summary>

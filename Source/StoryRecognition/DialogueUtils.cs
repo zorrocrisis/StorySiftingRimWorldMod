@@ -30,6 +30,15 @@ namespace StoryRecognition
 
     public static class DialogueHelper
     {
+
+        // How far from the center the pair can be.
+        const float focusRadius = 450f;
+
+        // Percentage of the screen which forms a rectangle.
+        // If the pair's midpoint is within this rectangle, they are considered to be in focus.
+        const float focusMin = 0.25f;
+        const float focusMax = 0.75f;
+
         public static bool AreColonistsBeingLookedAt(Pawn a, Pawn b)
         {
             Camera camera = Find.Camera;
@@ -50,15 +59,16 @@ namespace StoryRecognition
                 (aScreen.y + bScreen.y) * 0.5f
             );
 
-            Vector2 screenCenter = new Vector2(
-                Screen.width * 0.5f,
-                Screen.height * 0.5f
-            );
+            // Central 50% of the screen.
+            float minX = Screen.width * 0.25f;
+            float maxX = Screen.width * 0.75f;
+            float minY = Screen.height * 0.25f;
+            float maxY = Screen.height * 0.75f;
 
-            // How far from the center the pair can be.
-            const float focusRadius = 450f;
-
-            return Vector2.Distance(pairCenter, screenCenter) <= focusRadius;
+            return pairCenter.x >= minX &&
+                   pairCenter.x <= maxX &&
+                   pairCenter.y >= minY &&
+                   pairCenter.y <= maxY;
         }
 
         private static bool IsScreenPointVisible(Vector3 screenPos)

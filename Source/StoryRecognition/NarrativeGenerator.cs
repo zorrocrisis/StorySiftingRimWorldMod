@@ -16,12 +16,10 @@ namespace StoryRecognition
 
     public class NarrativeGenerator : MonoBehaviour
     {
-        LLMClient llmRequester;
         GameInfoPreprocessingAsync preprocessor;
 
         public NarrativeGenerator()
         {
-            llmRequester = new LLMClient();
             preprocessor = new GameInfoPreprocessingAsync();
         }
 
@@ -129,7 +127,7 @@ namespace StoryRecognition
             string dialogueFilePath = Path.Combine(logFolder, "final_narrative_content.txt");
 
 
-            await llmRequester.GetLLMResponseAsync(finalInput, true, dialogueFilePath, dialogue_only: dialogue_only);
+            //await llmRequester.GetLLMResponseAsync(finalInput, true, dialogueFilePath, dialogue_only: dialogue_only);
             
             // Parse the dialogue lines into the in-memory cache once, right after
             // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,

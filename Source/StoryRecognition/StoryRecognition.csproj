@@ -84,7 +84,6 @@
     <Compile Include="GameInfoPreprocessingAsync.cs" />
     <Compile Include="GeneralUtils.cs" />
     <Compile Include="LLMUtils.cs" />
-    <Compile Include="LLMClient.cs" />
     <Compile Include="LogEvent.cs" />
     <Compile Include="LogEventComparer.cs" />
     <Compile Include="MainEventLogGatherer.cs" />
