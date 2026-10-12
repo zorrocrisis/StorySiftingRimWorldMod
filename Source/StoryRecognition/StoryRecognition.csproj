@@ -87,7 +87,6 @@
     <Compile Include="LogEvent.cs" />
     <Compile Include="LogEventComparer.cs" />
     <Compile Include="MainEventLogGatherer.cs" />
-    <Compile Include="NarrativeGenerator.cs" />
     <Compile Include="PreprocessJsonParser.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="PythonBridge.cs" />

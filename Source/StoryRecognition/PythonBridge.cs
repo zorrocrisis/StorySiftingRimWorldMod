@@ -5,7 +5,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
@@ -19,22 +21,24 @@ using UnityEditor;
 
 namespace StoryRecognition
 {
-     /// <summary>
-     /// Manages the lifecycle of the external Python demo process (dendrogram explorer):
-     /// starts it with the current log paths piped in via stdin, and ensures it's
-     /// cleanly terminated on shutdown so it doesn't leave orphaned temp files.
-     /// </summary>
-     /// <remarks>
-     /// BUGFIX: this previously inherited MonoBehaviour but it isn't attached to a
-     /// GameObject, so Awake/Start/Update never run, and Unity logs a warning at
-     /// runtime. Nothing here actually relies on Unity component lifecycle, so it was
-     /// converted to a plain class instead.
-     /// </remarks>
+    /// <summary>
+    /// Manages the lifecycle of the external Python demo process (dendrogram explorer):
+    /// starts it with the current log paths piped in via stdin, and ensures it's
+    /// cleanly terminated on shutdown so it doesn't leave orphaned temp files.
+    /// </summary>
+    /// <remarks>
+    /// BUGFIX: this previously inherited MonoBehaviour but it isn't attached to a
+    /// GameObject, so Awake/Start/Update never run, and Unity logs a warning at
+    /// runtime. Nothing here actually relies on Unity component lifecycle, so it was
+    /// converted to a plain class instead.
+    /// </remarks>
 
     public class PythonBridge
     {
         private readonly string exeDir;
         private readonly string exePath;
+        private readonly string siftingParametersFilePath;
+
 
         private string _lastPreprocessJson;
 
@@ -45,11 +49,13 @@ namespace StoryRecognition
 
         GameInfoPreprocessingAsync preprocessor;
 
+
         public PythonBridge()
         {
             // Path is C:\...\RimWorld.v1.5.4241.ALL.DLC\RimWorldWin64_Data\StreamingAssets
-            exeDir = System.IO.Path.Combine(Application.streamingAssetsPath, "Demo_11_08_2026");
-            exePath = System.IO.Path.Combine(exeDir, "main_demo.exe");
+            exeDir = System.IO.Path.Combine(Application.streamingAssetsPath, "Sipport_12_10_2026");
+            exePath = System.IO.Path.Combine(exeDir, "sipport.exe");
+            siftingParametersFilePath = System.IO.Path.Combine(exeDir, "sifting_parameters.txt");
 
             preprocessor = new GameInfoPreprocessingAsync();
 
@@ -128,20 +134,31 @@ namespace StoryRecognition
 
                     List<string> uniqueLogs = PreprocessJsonParser.ExtractUniqueLogs(preprocessJson);
                     Dictionary<string, int> counts = PreprocessJsonParser.ExtractCounts(preprocessJson);
-                    List<string> uniqueLogsAfterFiltering = PreprocessJsonParser.ExtractUniqueLogsAfterFiltering(preprocessJson);
                     Dictionary<string, string> visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson);
 
 
-                    Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs, {uniqueLogsAfterFiltering.Count} after filtering.");
+                    Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs");
 
-                    await WriteUniqueLogsToFiles(logFilePath, uniqueLogs, uniqueLogsAfterFiltering, counts, visibility);
+                    await WriteUniqueLogsToFiles(logFilePath, uniqueLogs, uniqueLogs, counts, visibility);
 
                     Log.Message($"[IGN_P] [Python] Wrote unique logs to files.");
 
                 }
                 else if (pythonMode == PythonMode.PreprocessAndSelect)
                 {
-                    string preprocessJson = await RunPythonPreprocessAndSelect(completeLogFilePath, charactersBiosPath, ncdThreshold: 0.6f, targetCount:20, control: "target_count", strategy: "least_frequent");
+                    // Load the current sifting parameters from the file, so we can pass them to the Python process.
+                    Dictionary<string, string> siftingParameters =
+                        await ReadSiftingParametersAsync(siftingParametersFilePath);
+
+                    string preprocessJson = await RunPythonPreprocessAndSelect(
+                                            completeLogFilePath,
+                                            charactersBiosPath,
+                                            ncdThreshold: float.Parse(siftingParameters["ncdThreshold"]),
+                                            targetCount: int.Parse(siftingParameters["target_count"]),
+                                            control: siftingParameters["control"], // "fixed_depth" | "target_count"
+                                            strategy: siftingParameters["strategy"], // "random" | "least_frequent"
+                                            depth: int.Parse(siftingParameters["depth"]),
+                                            seed: int.Parse(siftingParameters["seed"]));
 
                     if (preprocessJson == null)
                     {
@@ -175,9 +192,9 @@ namespace StoryRecognition
 
                     Log.Message($"[IGN_P] [Python] Wrote unique and final logs to files.");
                 }
-                else if(pythonMode == PythonMode.GenerateFromLogs || pythonMode == PythonMode.GenerateFromNarrative)
+                else if (pythonMode == PythonMode.GenerateFromLogs || pythonMode == PythonMode.GenerateFromNarrative)
                 {
-                    if(generationMode == null)
+                    if (generationMode == null)
                     {
                         Log.Error("[IGN_P] [Python] Generation mode not specified.");
                         return;
@@ -221,7 +238,7 @@ namespace StoryRecognition
 
                     string generatedContentFileName = "";
 
-                    if(generationMode == "dialogue")
+                    if (generationMode == "dialogue")
                     {
                         generatedContentFileName = "dialogue_file.txt";
                         await GeneralUtils.AppendJsonArrayAsync(Path.Combine(logFolder, generatedContentFileName), story);
@@ -677,5 +694,50 @@ namespace StoryRecognition
             await GeneralUtils.WriteAllLinesToFileAsync(finalLogPoolDir, temp);
         }
 
+        private async Task<Dictionary<string, string>> ReadSiftingParametersAsync(string filePath)
+        {
+            // Ensure the parent directory exists
+            if (!File.Exists(filePath))
+            {
+                Log.Warning($"[IGN_P] [PythonBridge] Sifting parameters file not found: {filePath}");
+                
+                Dictionary<string, string> defaultParameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { "ncdThreshold", "0.5" },
+                    { "control", "target_count" },
+                    { "strategy", "random" },
+                    { "target_count", "10" },
+                    { "depth", "1"},
+                    { "seed", "42" }
+                };
+
+                return defaultParameters;
+            }
+
+            // Read and parse the parameters
+            Dictionary<string, string> parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            string[] lines = await ReadAllLinesAsync(filePath);
+
+            foreach (string line in lines)
+            {
+                string trimmedLine = line.Trim();
+
+                // Ignore empty lines and comments
+                if (string.IsNullOrWhiteSpace(trimmedLine) || trimmedLine.StartsWith("#") || trimmedLine.StartsWith("//")) { continue; }
+
+                // Split only on the first colon
+                int separatorIndex = trimmedLine.IndexOf(':');
+
+                if (separatorIndex <= 0) { continue; }
+
+                string key = trimmedLine.Substring(0, separatorIndex).Trim();
+                string value = trimmedLine.Substring(separatorIndex + 1).Trim();
+
+                if (!string.IsNullOrEmpty(key)) { parameters[key] = value; }
+            }
+
+            return parameters;
+        }
     }
 }

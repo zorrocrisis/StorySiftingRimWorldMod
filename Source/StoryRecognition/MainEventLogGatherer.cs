@@ -10,7 +10,7 @@
 
 // ENABLE DEMO HERE
 //#define ENABLE_DEMO
-//#define ENABLE_DEMO_TESTING
+#define ENABLE_DEMO_TESTING
 #define ENABLE_SUPPORT
 
 
@@ -348,13 +348,12 @@ namespace StoryRecognition
 #if ENABLE_DEMO
                 logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
 #else
-                logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SiftingAndSupportLogs", date);
+                logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
 #endif
 
 
-            Directory.CreateDirectory(logFolder);
-
             // Log paths
+            Directory.CreateDirectory(logFolder);
             fileName = "all_events.txt";
             logFilePath = Path.Combine(logFolder, fileName);
             Directory.CreateDirectory(Path.GetDirectoryName(logFilePath));

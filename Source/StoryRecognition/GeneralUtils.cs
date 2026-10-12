@@ -54,6 +54,25 @@ namespace StoryRecognition
             onComplete?.Invoke(task.Result);
         }
 
+
+        public static async Task<string[]> ReadAllLinesAsync(string filePath)
+        {
+            List<string> lines = new List<string>();
+
+            using (StreamReader reader = new StreamReader(filePath, Encoding.UTF8))
+            {
+                string line;
+
+                while ((line = await reader.ReadLineAsync()) != null)
+                {
+                    lines.Add(line);
+                }
+            }
+
+            return lines.ToArray();
+        }
+
+
         /// <summary>Appends content to the file at path, serialized via fileSemaphore.</summary>
         public static async Task WriteToFileAsync(string path, string content)
         {
