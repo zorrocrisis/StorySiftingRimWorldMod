@@ -17,7 +17,9 @@ namespace StoryRecognition
         public string SourcePawnId;   // who told them; null if witnessed directly
         public int TickLearned;
         public string ReportedVersion; // reported speech version
+        public string Reply;
         public string TargetPawnId;   // who the speech was directed to
+        public bool IsReportedSpeech; // true if this was reported speech, false if it was witnessed directly
 
         public void ExposeData()
         {

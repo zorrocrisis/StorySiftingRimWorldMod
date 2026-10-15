@@ -3,20 +3,20 @@
   "WorkspaceRootPath": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\pythonbridge.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|solutionrelative:pythonbridge.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
-      "AbsoluteMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|c:\\users\\mfbel\\onedrive\\desktop\\rimworld.v1.5.4241.all.dlc\\rimworld.v1.5.4241.all.dlc\\mods\\storyrecognition\\source\\storyrecognition\\maineventloggatherer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
-      "RelativeMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|solutionrelative:maineventloggatherer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
-    },
-    {
       "AbsoluteMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\dialoguemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|solutionrelative:dialoguemanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
     {
       "AbsoluteMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\dialogueutils.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|solutionrelative:dialogueutils.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\maineventloggatherer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|solutionrelative:maineventloggatherer.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|c:\\users\\mfbel\\onedrive\\desktop\\rimworld.v1.5.4241.all.dlc\\rimworld.v1.5.4241.all.dlc\\mods\\storyrecognition\\source\\storyrecognition\\pythonbridge.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B98FC9A4-D3C5-404E-93EF-DFD35F0C1026}|StoryRecognition.csproj|solutionrelative:pythonbridge.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
   ],
   "DocumentGroupContainers": [
@@ -26,56 +26,56 @@
       "DocumentGroups": [
         {
           "DockedHeight": 316,
-          "SelectedChildIndex": 0,
+          "SelectedChildIndex": 3,
           "Children": [
             {
               "$type": "Document",
-              "DocumentIndex": 0,
+              "DocumentIndex": 3,
               "Title": "PythonBridge.cs",
               "DocumentMoniker": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\PythonBridge.cs",
               "RelativeDocumentMoniker": "PythonBridge.cs",
               "ToolTip": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\PythonBridge.cs",
               "RelativeToolTip": "PythonBridge.cs",
-              "ViewState": "AgIAALoCAAAAAAAAAAAAAMQCAAAjAAAAAAAAAA==",
+              "ViewState": "AgIAAEAAAAAAAAAAAADwv8QCAAAjAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-10-03T15:31:49.686Z",
               "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 2,
               "Title": "MainEventLogGatherer.cs",
               "DocumentMoniker": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\MainEventLogGatherer.cs",
               "RelativeDocumentMoniker": "MainEventLogGatherer.cs",
               "ToolTip": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\MainEventLogGatherer.cs",
               "RelativeToolTip": "MainEventLogGatherer.cs",
-              "ViewState": "AgIAAGgBAAAAAAAAAAAUwGMBAAAxAAAAAAAAAA==",
+              "ViewState": "AgIAAMYAAAAAAAAAAAAgwNgAAAA0AAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-10-03T12:58:38.201Z",
               "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 1,
               "Title": "DialogueUtils.cs",
               "DocumentMoniker": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\DialogueUtils.cs",
               "RelativeDocumentMoniker": "DialogueUtils.cs",
               "ToolTip": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\DialogueUtils.cs",
               "RelativeToolTip": "DialogueUtils.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA8AAAAgAAAAAAAAAA==",
+              "ViewState": "AgIAABAAAAAAAAAAAAA9wBUAAAAkAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-09-28T16:07:51.145Z",
               "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 0,
               "Title": "DialogueManager.cs",
               "DocumentMoniker": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\DialogueManager.cs",
               "RelativeDocumentMoniker": "DialogueManager.cs",
               "ToolTip": "C:\\Users\\mfbel\\OneDrive\\Desktop\\RimWorld.v1.5.4241.ALL.DLC\\RimWorld.v1.5.4241.ALL.DLC\\Mods\\StoryRecognition\\Source\\StoryRecognition\\DialogueManager.cs",
               "RelativeToolTip": "DialogueManager.cs",
-              "ViewState": "AgIAACsAAAAAAAAAAAAAACwAAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAOwAAAAAAAAAAAAgwPYAAABMAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-09-28T11:28:16.784Z",
               "EditorCaption": ""
