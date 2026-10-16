@@ -75,6 +75,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Castbuilder.cs" />
     <Compile Include="ColonistsInfoUtils.cs" />
     <Compile Include="DialogueManager.cs" />
     <Compile Include="DialogueUtils.cs" />

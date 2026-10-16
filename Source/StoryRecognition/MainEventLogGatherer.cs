@@ -362,7 +362,7 @@ namespace StoryRecognition
             // Characters bios
             string charactersBiosOutputFilePath = logFilePath.Replace(".txt", "_charactersbios.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(charactersBiosOutputFilePath));
-            string bioInfo = ColonistsInfoUtils.GetCurrentColonistsFullInfo();
+            string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
             File.WriteAllText(charactersBiosOutputFilePath, bioInfo);
         }
 
@@ -436,9 +436,10 @@ namespace StoryRecognition
 
                     // Initial participating things
                     IEnumerable<Thing> participatingThings = battleRef.Entries[0].GetConcerns();
+                    List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
 
                     // Give name to battle 
-                    string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThings.Join()}_FullInfo_Battle: {battleRef.GetName()}";
+                    string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_Battle: {battleRef.GetName()}";
                     LogTagProcessingAndStoring(battleInfo, IsOnScreen(battlePosition));
 
                    // Reset auxiliary variables
@@ -471,13 +472,14 @@ namespace StoryRecognition
 
                 // Fetch things (pawns) which are involved in the battle log entry
                 IEnumerable<Thing> participatingThings = entry.GetConcerns();
+                List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
 
                 if (participatingThings.Count() != 0)
                 {
                     IntVec3 battleLogEntryPosition = participatingThings.First<Thing>().Position;
 
                     // The first line does not log without a participating pawn
-                    string info = $"CL_Timestamp_{entry.Timestamp}_Location_{battleLogEntryPosition}_ID_b{entry.LogID}_Actors_{participatingThings.Join()}_FullInfo_{entry.ToGameStringFromPOV(participatingThings.First() as Pawn)}";
+                    string info = $"CL_Timestamp_{entry.Timestamp}_Location_{battleLogEntryPosition}_ID_b{entry.LogID}_Actors_{participatingThingsIDsList.Join()}_FullInfo_{entry.ToGameStringFromPOV(participatingThings.First() as Pawn)}";
                     LogTagProcessingAndStoring(info, IsOnScreen(battleLogEntryPosition));
 
                 }
@@ -509,13 +511,15 @@ namespace StoryRecognition
 
                     // Fetch things (pawns) which are involved in the social log entry
                     IEnumerable<Thing> participatingThings = entry.GetConcerns();
+                    List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
+
 
                     if (participatingThings.Count() != 0)
                     {
                         IntVec3 location = participatingThings.First<Thing>().Position;
                         
 
-                        string info = $"SL_Timestamp_{entry.Timestamp}_Location_{location}_ID_S{entry.LogID}_Actors_{participatingThings.Join()}_FullInfo_{entry.ToGameStringFromPOV(participatingThings.First() as Pawn)}";
+                        string info = $"SL_Timestamp_{entry.Timestamp}_Location_{location}_ID_S{entry.LogID}_Actors_{participatingThingsIDsList.Join()}_FullInfo_{entry.ToGameStringFromPOV(participatingThings.First() as Pawn)}";
                         LogTagProcessingAndStoring(info, IsOnScreen(location));
                     }
                     else
@@ -552,7 +556,8 @@ namespace StoryRecognition
                     int timestamp = Find.TickManager.TicksAbs - Find.TickManager.TicksGame + archivable.CreatedTicksGame;
                     IntVec3 location = new IntVec3(0, 0, 0);
                     List<Thing> participatingThings = new List<Thing>();
-                    string participatingThingsNames = "";
+                    List<string> participatingThingsIDsList = new List<string>();
+
 
                     if (archivable.LookTargets != null && archivable.LookTargets.PrimaryTarget.Cell != null)
                     {
@@ -568,14 +573,15 @@ namespace StoryRecognition
                     // If the event does not have participants, mention this in the log
                     if(participatingThings.Count == 0)
                     {
-                        participatingThingsNames = "NoSpecifiedActor";
+                        participatingThingsIDsList.Add("NoSpecifiedActor");
                     }
                     else
                     {
-                        participatingThingsNames = participatingThings.Join();
+                        participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
+
                     }
 
-                    string info = $"ARC_Timestamp_{timestamp}_Location_{location}_ID_L{ExtractLoadIdSuffix(archivable.GetUniqueLoadID())}_Actors_{participatingThingsNames}_FullInfo_{archivable.ArchivedTooltip}";
+                    string info = $"ARC_Timestamp_{timestamp}_Location_{location}_ID_L{ExtractLoadIdSuffix(archivable.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_{archivable.ArchivedTooltip}";
                     LogTagProcessingAndStoring(info, IsOnScreen(location));
 
                 }
@@ -721,17 +727,17 @@ namespace StoryRecognition
 
                 Pawn affectedPawn = __instance.curDriver.pawn;
                 string pawnName = "NO_NAME";
-                string actorName = "NO_NAME";
+                string actorID = "NO_NAME";
 
                 // If it's a character
                 if (affectedPawn.Name != null)
                 {
                     pawnName = affectedPawn.Name.ToStringShort;
-                    actorName = pawnName;
+                    actorID = affectedPawn.ThingID.Replace("_", "");
                 }
                 else
                 {
-                    actorName = affectedPawn.ThingID.Replace("_", "");
+                    actorID = affectedPawn.ThingID.Replace("_", "");
                     pawnName = $"A(n) {affectedPawn.Label}";           
                 }
 
@@ -739,7 +745,7 @@ namespace StoryRecognition
                 try
                 {
                     string report = __instance.curJob.GetReport(affectedPawn);
-                    string info = $"JOB_Timestamp_{timestamp}_Location_{affectedPawn.Position}_ID_J{ExtractLoadIdSuffix(__instance.curJob.GetUniqueLoadID())}_Actors_{actorName}_FullInfo_{pawnName} {report}";
+                    string info = $"JOB_Timestamp_{timestamp}_Location_{affectedPawn.Position}_ID_J{ExtractLoadIdSuffix(__instance.curJob.GetUniqueLoadID())}_Actors_{actorID}_FullInfo_{pawnName} {report}";
                     LogTagProcessingAndStoring(info, IsOnScreen(affectedPawn.Position));
                 }
                 catch (Exception ex)

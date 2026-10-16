@@ -1,22 +1,23 @@
-﻿using HarmonyLib;
+﻿
+#define USING_CAST_BLOCK // increases memory usage and execution time, but allows for more accurate character representation in generated stories
+
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
+using HarmonyLib;
 using RimWorld;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
-using Verse.Noise;
 using static StoryRecognition.GeneralUtils;
-
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 
 namespace StoryRecognition
@@ -38,6 +39,11 @@ namespace StoryRecognition
         private readonly string exeDir;
         private readonly string exePath;
         private readonly string siftingParametersFilePath;
+
+#if USING_CAST_BLOCK
+        private string currentCastBlock;
+        private string castBlockPath;
+#endif
 
 
         private string _lastPreprocessJson;
@@ -175,6 +181,15 @@ namespace StoryRecognition
                     List<string> finalLogPoolShort = PreprocessJsonParser.ExtractFinalLogPoolShort(preprocessJson);
                     Dictionary<string, string> visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson);
 
+#if USING_CAST_BLOCK
+                    // Create cast list for final log pool, if available
+                    List<string> finalLogPoolFull = PreprocessJsonParser.ExtractFinalLogPoolFull(preprocessJson);
+                    currentCastBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
+                    await WriteCastBlockToFile(logFilePath, currentCastBlock);
+                    Log.Warning($"[IGN_P] [Python] Cast block built: {currentCastBlock}");
+#endif
+
+
                     string selectionError = PreprocessJsonParser.ExtractError(preprocessJson);
 
                     if (selectionError != null)
@@ -205,12 +220,12 @@ namespace StoryRecognition
                     if (pythonMode == PythonMode.GenerateFromLogs)
                     {
                         string finalLogFilePath = logFilePath.Replace(".txt", "_final_logs.txt");
-                        preprocessJson = await RunPythonGenerateFromLogs(finalLogFilePath, charactersBiosPath, generationMode);
+                        preprocessJson = await RunPythonGenerateFromLogs(finalLogFilePath, charactersBiosPath, generationMode, castBlockPath: castBlockPath);
                     }
                     else if (pythonMode == PythonMode.GenerateFromNarrative)
                     {
                         string inputNarrativePath = Path.Combine(logFolder, "narrative_file.txt");
-                        preprocessJson = await RunPythonGenerateFromNarrative(inputNarrativePath, charactersBiosPath, generationMode);
+                        preprocessJson = await RunPythonGenerateFromNarrative(inputNarrativePath, charactersBiosPath, generationMode, castBlockPath: castBlockPath);
                     }
 
                     if (preprocessJson == null)
@@ -366,7 +381,6 @@ namespace StoryRecognition
 
             // .NET Framework/Mono has no Process.WaitForExitAsync() (that's .NET 5+),
             // so push the blocking wait onto a background thread instead.
-            Log.Warning("Waiting...");
             await Task.Run(() => process.WaitForExit());
 
             if (process.ExitCode != 0)
@@ -473,7 +487,8 @@ namespace StoryRecognition
         public async Task<string> RunPythonGenerateFromLogs(
             string finalLogPoolPath,
             string charactersBiosPath,
-            string generationMode = "narrative" //"narrative" | "dialogue"
+            string generationMode = "narrative", //"narrative" | "dialogue",
+            string castBlockPath = null
             )
         {
 
@@ -481,6 +496,11 @@ namespace StoryRecognition
             argsBuilder.Append($" --final-log-pool \"{finalLogPoolPath}\"");
             argsBuilder.Append($" --bios-log \"{charactersBiosPath}\"");
             argsBuilder.Append($" --generation-mode {generationMode}");
+            
+            if(castBlockPath != null)
+            {
+                argsBuilder.Append($" --cast-block-path \"{castBlockPath}\"");
+            }
 
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
@@ -550,7 +570,8 @@ namespace StoryRecognition
         public async Task<string> RunPythonGenerateFromNarrative(
             string inputNarrativePath,
             string charactersBiosPath,
-            string generationMode = "narrative" //"narrative" | "dialogue"
+            string generationMode = "narrative", //"narrative" | "dialogue"
+            string castBlockPath = null
             )
         {
 
@@ -558,6 +579,11 @@ namespace StoryRecognition
             argsBuilder.Append($" --input-narrative-path \"{inputNarrativePath}\"");
             argsBuilder.Append($" --bios-log \"{charactersBiosPath}\"");
             argsBuilder.Append($" --generation-mode {generationMode}");
+
+            if (castBlockPath != null)
+            {
+                argsBuilder.Append($" --cast-block-path \"{castBlockPath}\"");
+            }
 
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
@@ -667,6 +693,14 @@ namespace StoryRecognition
                     inputStream = null;
                 }
             }
+        }
+
+        public async Task WriteCastBlockToFile(string logFilePath, string castBlock)
+        {
+            // Write the cast block to a file for inspection
+            string castBlockDir = logFilePath.Replace(".txt", "_cast_block.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(castBlockDir));
+            await GeneralUtils.WriteAllLinesToFileAsync(castBlockDir, new List<string> { castBlock });
         }
 
         public async Task WriteUniqueLogsToFiles(string logFilePath, List<string> uniqueLogs, List<string> uniqueLogsAfterFiltering,

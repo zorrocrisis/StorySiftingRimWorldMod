@@ -123,6 +123,15 @@ namespace StoryRecognition
             return ExtractStringTokens(match);
         }
 
+        public static List<string> ExtractFinalLogPoolFull(string json)
+        {
+            var match = Regex.Match(
+                json,
+                "\"final_log_pool_full\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"final_log_pool_labels\"",
+                RegexOptions.Singleline);
+            return ExtractStringTokens(match);
+        }
+
         public static List<string> ExtractFinalLogPoolLabels(string json)
         {
             var match = Regex.Match(
