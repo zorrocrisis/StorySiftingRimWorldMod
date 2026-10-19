@@ -111,13 +111,12 @@ namespace StoryRecognition
 
 
             // Get structured logs from raw log data
-            List<LogEvent> structuredLogs = await preprocessor.GetLogEventsAsync(logFilePath);
+            (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
 
             // Full logs = logFilePath (.txt)
             // Descriptions only = logFilePath_descriptionsonly (.txt)
 
             string charactersBiosPath = logFilePath.Replace(".txt", "_charactersbios.txt");
-            string completeLogFilePath = logFilePath.Replace(".txt", "_complete.txt");
 
             try
             {
@@ -127,7 +126,7 @@ namespace StoryRecognition
                 }
                 else if (pythonMode == PythonMode.Preprocess)
                 {
-                    string preprocessJson = await RunPythonPreprocess(completeLogFilePath, charactersBiosPath);
+                    string preprocessJson = await RunPythonPreprocess(completeLogFilePath);
 
                     if (preprocessJson == null)
                     {
@@ -158,7 +157,6 @@ namespace StoryRecognition
 
                     string preprocessJson = await RunPythonPreprocessAndSelect(
                                             completeLogFilePath,
-                                            charactersBiosPath,
                                             ncdThreshold: float.Parse(siftingParameters["ncdThreshold"]),
                                             targetCount: int.Parse(siftingParameters["target_count"]),
                                             control: siftingParameters["control"], // "fixed_depth" | "target_count"
@@ -327,14 +325,13 @@ namespace StoryRecognition
         /// prints one line of JSON to stdout, and exits. Returns that JSON
         /// (or null if the process failed).
         /// </summary>
-        public async Task<string> RunPythonPreprocess(string logFilePath, string charactersBiosPath)
+        public async Task<string> RunPythonPreprocess(string logFilePath)
         {
 
             Log.Warning("[IGN_P] Ran Python preprocess");
 
             var argsBuilder = new StringBuilder("preprocess");
             argsBuilder.Append($" --full-log \"{logFilePath}\"");
-            argsBuilder.Append($" --bios-log \"{charactersBiosPath}\"");
 
 
             var process = new Process();
@@ -400,7 +397,6 @@ namespace StoryRecognition
         /// </summary>
         public async Task<string> RunPythonPreprocessAndSelect(
             string logFilePath,
-            string charactersBiosPath,
             double? ncdThreshold = null,
             string control = "fixed_depth",   // "fixed_depth" | "target_count"
             string strategy = "random",       // "random" | "least_frequent"
@@ -411,7 +407,6 @@ namespace StoryRecognition
 
             var argsBuilder = new StringBuilder("select");
             argsBuilder.Append($" --full-log \"{logFilePath}\"");
-            argsBuilder.Append($" --bios-log \"{charactersBiosPath}\"");
             if (ncdThreshold.HasValue)
                 argsBuilder.Append($" --ncd-threshold {ncdThreshold.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
             argsBuilder.Append($" --control {control}");

@@ -27,6 +27,10 @@ namespace StoryRecognition
         /// <summary>Coroutine wrapper for AppendToFileAsync, so it can be started via CoroutineRunner from non-async call sites.</summary>
         public static IEnumerator WriteToFileCoroutine(string path, string content)
         {
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+            }
 
             Task task = WriteToFileAsync(path, content);
 
@@ -76,6 +80,8 @@ namespace StoryRecognition
         /// <summary>Appends content to the file at path, serialized via fileSemaphore.</summary>
         public static async Task WriteToFileAsync(string path, string content)
         {
+
+
             await fileSemaphore.WaitAsync();
             try
             {
@@ -195,6 +201,7 @@ namespace StoryRecognition
             GenerateFromLogs,
             GenerateFromNarrative,
         }
+
 
         /// <summary>
         /// Formats each log as "{log text}[x{count}]", e.g.

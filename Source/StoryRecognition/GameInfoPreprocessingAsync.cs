@@ -31,7 +31,7 @@ namespace StoryRecognition
             "vs Unaffiliated"
         };
 
-        public async Task<List<LogEvent>> GetLogEventsAsync(string filePath)
+        public async Task<(List<LogEvent>, string)> GetLogEventsAsync(string filePath)
         {
 
             Log.Warning("[IGN_P] GetLogEventsAsync");
@@ -50,7 +50,7 @@ namespace StoryRecognition
 
             Log.Warning("[IGN_P] Finished processing log events.");
 
-            return logEvents;
+            return (logEvents, formattedCompleteOutputFilePath);
         }
 
         public async Task WriteLogsWithTags(string filePath, List<LogEvent> finalLogList, string fileName, bool visibilityTag = false, bool countTag = false)

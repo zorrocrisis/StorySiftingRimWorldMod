@@ -1,4 +1,7 @@
-﻿using KTrie;
+﻿
+#define SEPARATE_DIALOGUE_SIFT
+
+using KTrie;
 using RimWorld;
 using System;
 using System.Collections;
@@ -7,7 +10,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
 using Verse.Noise;
@@ -20,12 +22,18 @@ namespace StoryRecognition
         private readonly List<DialogueRecord> commonDialoguePool = new List<DialogueRecord>();
         private Dictionary<string, List<DialogueRecord>> uniqueDialogueLines = new Dictionary<string, List<DialogueRecord>>();
         private SpeechBubbleManager speechBubbleManager;
+        private const string dialogueLogFileName = "dialogue_logs.txt";
 
         public DialogueManager(Game game)
         {
             string utterancesFolder = System.IO.Path.Combine(Application.streamingAssetsPath, "Utterances");
             string utterancesFile = System.IO.Path.Combine(utterancesFolder, "utterances.txt");
             genericUtterances = File.ReadAllLines(utterancesFile);
+        }
+
+        public string GetDialogueLogFilePath()
+        {
+            return Path.Combine(MainEventLogGatherer.GetMainLogFolder(), dialogueLogFileName);
         }
 
         public void ConnectToSpeechBubbleManager(SpeechBubbleManager speechBubbleManager)
@@ -225,13 +233,25 @@ namespace StoryRecognition
         {
             // Log the main speaker's dialogue line
             string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));
+
+#if SEPARATE_DIALOGUE_SIFT
+            string filePath = Path.Combine(MainEventLogGatherer.GetMainLogFolder(), dialogueLogFileName);
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: filePath);
+#else 
             Log.Message(info);
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));
+#endif
 
             // Log the reply from the listener as well, for completeness
-            info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainListener.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainListener.Name.ToStringShort}, {mainSpeaker.Name.ToStringShort}_FullInfo_{mainListener.Name.ToStringShort} said '{dialogueRecord.Reply}'";
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainListener.Position));
+            info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainListener.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainListener.Name.ToStringShort}, {mainSpeaker.Name.ToStringShort}_FullInfo_{mainListener.Name.ToStringShort} responded with '{dialogueRecord.Reply}'";
+
+#if SEPARATE_DIALOGUE_SIFT
+            filePath = Path.Combine(MainEventLogGatherer.GetMainLogFolder(), dialogueLogFileName);
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainListener.Position), filePath: filePath);
+#else 
             Log.Message(info);
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainListener.Position));
+#endif
         }
 
         public void RecordDialogue(Pawn pawn, string eventId, string summary, string reportedVersion, string reply)

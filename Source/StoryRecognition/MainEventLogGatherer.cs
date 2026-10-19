@@ -68,6 +68,7 @@ namespace StoryRecognition
 #endif 
         public override string ModIdentifier => "StoryRecognition";
 
+
         public override void MapLoaded(Map map)
         {
             base.MapLoaded(map);
@@ -148,26 +149,42 @@ namespace StoryRecognition
             }
 #endif
 #if ENABLE_DEMO_TESTING
-            // Runs the dendrogram explorer (Python) for demo purposes
+            // 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F9)
             {
                 Messages.Message(new Message("[IGN_P] F9 pressed, selecting and processing...",
                                         MessageTypeDefOf.NegativeHealthEvent));
-
 
                 CoroutineRunner.Instance.StartCoroutine(
                     pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
 
 
             }
-            // Runs the dendrogram explorer (Python) for demo purposes
+            // Preprocess and selection process only for dialogue logs
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F10)
             {
-                Messages.Message(new Message("[IGN_P] F10 pressed, preprocessing...",
+                Messages.Message(new Message("[IGN_P] F10 pressed, selecting and preprocessing dialogue only...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
+                string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
+
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.Preprocess));
+                    pythonBridge.StartPythonCoroutine(dialogueLogFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+            }
+
+            // Preprocess and selection process only for dialogue logs
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F11)
+            {
+                Messages.Message(new Message("[IGN_P] F11 pressed, selecting and preprocessing dialogue only...",
+                                        MessageTypeDefOf.NegativeHealthEvent));
+
+                string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
+
+                CoroutineRunner.Instance.StartCoroutine(
+                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+
+                CoroutineRunner.Instance.StartCoroutine(
+                    pythonBridge.StartPythonCoroutine(dialogueLogFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
             }
 #endif
 
@@ -248,8 +265,10 @@ namespace StoryRecognition
             }
         }
 
-
-
+        public static string GetMainLogFolder()
+        {
+            return logFolder;
+        }
 
         /// <summary>
         /// Screen-space visibility check for a world position — used to tag each log
@@ -395,15 +414,21 @@ namespace StoryRecognition
         #region
 
         /// <summary>Prepends the V./NV. visibility prefix (if enabled) and queues the log line to be appended to the current session's log file.</summary>
-        public static void LogTagProcessingAndStoring(string log, bool isVisible)
+        public static void LogTagProcessingAndStoring(string log, bool isVisible, string filePath = "")
         {
 #if ENABLE_VISIBILITY_TAGS
             string visibilityTag = isVisible ? "V._" : "NV._";
 
             log = visibilityTag + log;
 #endif
-            StoreLogInFileAsync(log, logFilePath);
-
+            if(filePath == "")
+            {
+                StoreLogInFileAsync(log, logFilePath);
+            }
+            else
+            {
+                StoreLogInFileAsync(log, filePath);
+            }
         }
 
         /// <summary>Fire-and-forget append of a single log line via the shared CoroutineRunner.</summary>
@@ -671,7 +696,7 @@ namespace StoryRecognition
         {
             static void Postfix(Hediff hediff)
             {
-                if (IsMapLoaded == false)
+                if (IsMapLoaded == false || hediff == null || hediff.Part == null)
                 {
                     return;
                 }
