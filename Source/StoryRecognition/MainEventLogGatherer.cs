@@ -12,6 +12,7 @@
 //#define ENABLE_DEMO
 #define ENABLE_DEMO_TESTING
 #define ENABLE_SUPPORT
+//#define ENABLE_SIFTING_CHANNELS_TESTING
 
 
 using HarmonyLib;
@@ -173,18 +174,28 @@ namespace StoryRecognition
             }
 
             // Preprocess and selection process only for dialogue logs
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F11)
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.X)
             {
-                Messages.Message(new Message("[IGN_P] F11 pressed, selecting and preprocessing dialogue only...",
+                Messages.Message(new Message("[IGN_P] X pressed, selecting and preprocessing dialogue only...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
+                dialogueLogFilePath = dialogueLogFilePath.Replace(".txt", "_sifting_channel.txt");
 
-                CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+                string temp = logFilePath.Replace(".txt", "_sifting_channel.txt");
 
-                CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(dialogueLogFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+                string outputPath = logFilePath.Replace(".txt", "_sifting_channel_output.txt");
+
+                //SiftingChannelManager siftingChannelManager = new SiftingChannelManager(temp, dialogueLogFilePath);
+                SiftingChannelRunner runner = new SiftingChannelRunner(temp, dialogueLogFilePath);
+                MergeSpec spec = MergeSpec.ByPercent(10);
+                spec.Selection = SelectionMode.Earliest;
+
+                CoroutineRunner.Instance.StartCoroutine(runner.BuildPoolCoroutine(
+                    spec,
+                    result => { /* result.Pool is ready */ },
+                    outputPath: outputPath));
+
             }
 #endif
 
@@ -367,7 +378,14 @@ namespace StoryRecognition
 #if ENABLE_DEMO
                 logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
 #else
-                logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
+
+#if ENABLE_SIFTING_CHANNELS_TESTING
+            logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", "2026-10-19_16-41-02_TESTING_SIFTING_CHANNELS");
+
+#else
+            logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
+#endif
+
 #endif
 
 

@@ -91,6 +91,8 @@
     <Compile Include="PreprocessJsonParser.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="PythonBridge.cs" />
+    <Compile Include="SiftingChannelManager.cs" />
+    <Compile Include="SiftingChannelRunner.cs" />
     <Compile Include="SpeechBubbleManager.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -1,6 +1,8 @@
 ﻿
 #define USING_CAST_BLOCK // increases memory usage and execution time, but allows for more accurate character representation in generated stories
 
+#define USING_SEPARATE_SIFTING_CHANNELS
+
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -185,6 +187,11 @@ namespace StoryRecognition
                     currentCastBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
                     await WriteCastBlockToFile(logFilePath, currentCastBlock);
                     Log.Warning($"[IGN_P] [Python] Cast block built: {currentCastBlock}");
+
+#if USING_SEPARATE_SIFTING_CHANNELS
+                    await WriteAllLinesToFileAsync(logFilePath.Replace(".txt", "_sifting_channel.txt"), finalLogPoolFull);
+#endif 
+
 #endif
 
 

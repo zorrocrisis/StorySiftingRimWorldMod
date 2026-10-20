@@ -291,7 +291,7 @@ namespace StoryRecognition
             else
             {
                 // Determine the base rate for selecting original vs common dialogue
-                float base_rate = 0.25f; // Default base rate // CHANGE
+                float base_rate = 0.75f; // Default base rate // CHANGE
 
                 // Randomly select between original and common dialogue based on the adjusted base rate
                 bool selectOriginal = UnityEngine.Random.value < base_rate;

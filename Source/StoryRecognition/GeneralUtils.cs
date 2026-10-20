@@ -96,6 +96,11 @@ namespace StoryRecognition
         /// <summary>Writes all lines to the file at path, serialized via fileSemaphore.</summary>
         public static async Task WriteAllLinesToFileAsync(string path, List<string> content)
         {
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+            }
+
             await fileSemaphore.WaitAsync();
             try
             {
