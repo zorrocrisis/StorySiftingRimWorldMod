@@ -12,7 +12,7 @@
 //#define ENABLE_DEMO
 #define ENABLE_DEMO_TESTING
 #define ENABLE_SUPPORT
-//#define ENABLE_SIFTING_CHANNELS_TESTING
+#define ENABLE_SIFTING_CHANNELS_TESTING
 
 
 using HarmonyLib;
@@ -189,7 +189,8 @@ namespace StoryRecognition
                 //SiftingChannelManager siftingChannelManager = new SiftingChannelManager(temp, dialogueLogFilePath);
                 SiftingChannelRunner runner = new SiftingChannelRunner(temp, dialogueLogFilePath);
                 MergeSpec spec = MergeSpec.ByPercent(10);
-                spec.Selection = SelectionMode.Earliest;
+                spec.Selection = SelectionMode.Latest;
+                spec.Order = MergeOrder.ByTimestamp;     // how the final pool is sorted
 
                 CoroutineRunner.Instance.StartCoroutine(runner.BuildPoolCoroutine(
                     spec,
