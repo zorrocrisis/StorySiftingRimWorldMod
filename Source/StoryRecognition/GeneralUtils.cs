@@ -205,6 +205,7 @@ namespace StoryRecognition
             PreprocessAndSelect,
             GenerateFromLogs,
             GenerateFromNarrative,
+            ReferenceSifting,
         }
 
 

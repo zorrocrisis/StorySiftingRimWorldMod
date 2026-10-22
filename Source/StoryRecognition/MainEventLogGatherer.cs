@@ -180,22 +180,18 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
-                dialogueLogFilePath = dialogueLogFilePath.Replace(".txt", "_sifting_channel.txt");
 
-                string temp = logFilePath.Replace(".txt", "_sifting_channel.txt");
+                string lolLogFilePath = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\eventsS1.txt";
+                string referencePath = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\dialogueS2.txt";
 
-                string outputPath = logFilePath.Replace(".txt", "_sifting_channel_output.txt");
-
-                //SiftingChannelManager siftingChannelManager = new SiftingChannelManager(temp, dialogueLogFilePath);
-                SiftingChannelRunner runner = new SiftingChannelRunner(temp, dialogueLogFilePath);
-                MergeSpec spec = MergeSpec.ByPercent(10);
-                spec.Selection = SelectionMode.Latest;
-                spec.Order = MergeOrder.ByTimestamp;     // how the final pool is sorted
-
-                CoroutineRunner.Instance.StartCoroutine(runner.BuildPoolCoroutine(
-                    spec,
-                    result => { /* result.Pool is ready */ },
-                    outputPath: outputPath));
+                CoroutineRunner.Instance.StartCoroutine(
+                  pythonBridge.StartPythonCoroutine(
+                      lolLogFilePath,
+                      logFolder,
+                      GeneralUtils.PythonMode.ReferenceSifting,
+                      referenceFilePath: referencePath,
+                      targetReferenceCount: 3
+                  ));
 
             }
 #endif

@@ -87,10 +87,12 @@ namespace StoryRecognition
             string logFilePath,
             string logFolder,
             PythonMode pythonMode = PythonMode.FullDemo,
-            string generationMode = null)
+            string generationMode = null,
+            string referenceFilePath = null,
+            int targetReferenceCount = 0)
         {
 
-            Task task = StartPythonAsync(logFilePath, logFolder, pythonMode, generationMode);
+            Task task = StartPythonAsync(logFilePath, logFolder, pythonMode, generationMode, referenceFilePath, targetReferenceCount);
 
             while (!task.IsCompleted)
                 yield return null;
@@ -107,7 +109,9 @@ namespace StoryRecognition
             string logFilePath,
             string logFolder,
             PythonMode pythonMode = PythonMode.FullDemo,
-            string generationMode = null)
+            string generationMode = null,
+            string referenceFilePath = null,
+            int targetReferenceCount = 0)
         {
             float startingTime = Time.time;
 
@@ -271,6 +275,38 @@ namespace StoryRecognition
                     }
 
                     Log.Message($"[IGN_P] [Python] Wrote narrative content.");
+                }
+                else if (pythonMode == PythonMode.ReferenceSifting)
+                {
+                    if (referenceFilePath == null)
+                    {
+                        Log.Error("[IGN_P] [Python] Reference file path not specified.");
+                        return;
+                    }
+
+                    if (targetReferenceCount < 0)
+                    {
+                        Log.Error("[IGN_P] [Python] Target reference count cannot be < 0.");
+                        return;
+                    }
+
+                    string preprocessJson = await RunPythonReferenceSifting(logFilePath, referenceFilePath: referenceFilePath, targetReferenceCount: targetReferenceCount);
+
+                    if (preprocessJson == null)
+                    {
+                        Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
+                        return;
+                    }
+
+                    // Keep it around if we need to re-inspect it later without re-running the process.
+                    _lastPreprocessJson = preprocessJson;
+
+                    List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
+
+
+                    // WRITE TO FILE????
+                    Log.Warning(selectedPairs[0]["ncd"].ToString());
+
                 }
             }
             catch (Exception ex)
@@ -586,6 +622,82 @@ namespace StoryRecognition
             {
                 argsBuilder.Append($" --cast-block-path \"{castBlockPath}\"");
             }
+
+            var process = new Process();
+            process.StartInfo = new ProcessStartInfo
+            {
+                FileName = exePath,
+                Arguments = argsBuilder.ToString(),
+                WorkingDirectory = exeDir,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            };
+            process.StartInfo.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
+
+            var stdout = new StringBuilder();
+            var stderr = new StringBuilder();
+
+            process.OutputDataReceived += (sender, args) =>
+            {
+                if (!string.IsNullOrEmpty(args.Data))
+                {
+                    stdout.AppendLine(args.Data);
+                    Log.Warning("[IGN_P] [Python] " + args.Data);
+                }
+            };
+
+            process.ErrorDataReceived += (sender, args) =>
+            {
+                if (!string.IsNullOrEmpty(args.Data))
+                {
+                    stderr.AppendLine(args.Data);
+                    Log.Warning("[IGN_P] [Python ERROR] " + args.Data);
+                }
+            };
+
+            // .NET Framework/Mono has no Process.WaitForExitAsync() (.NET 5+ only),
+            // so use the Exited event instead. EnableRaisingEvents must be set
+            // BEFORE Start(), or the event may not fire reliably.
+            process.EnableRaisingEvents = true;
+            var exitTcs = new TaskCompletionSource<bool>();
+            process.Exited += (sender, args) => exitTcs.TrySetResult(true);
+
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
+
+            await exitTcs.Task;
+
+            if (process.ExitCode != 0)
+            {
+                Log.Error($"[IGN_P] [Python] select exited with code {process.ExitCode}: {stderr}");
+                return null;
+            }
+
+            return stdout.ToString().Trim();
+        }
+
+        /// <summary>
+        /// Runs the reference sifting mode
+        /// </summary>
+        public async Task<string> RunPythonReferenceSifting(
+            string logFilePath,
+            string referenceFilePath,
+            int targetReferenceCount = 1
+            )
+        {
+
+            var argsBuilder = new StringBuilder("reference_sifting_channel");
+            argsBuilder.Append($" --full-log \"{logFilePath}\"");
+            argsBuilder.Append($" --reference-log-path \"{referenceFilePath}\"");
+            argsBuilder.Append($" --target-reference-channel-count {targetReferenceCount}");
+
 
             var process = new Process();
             process.StartInfo = new ProcessStartInfo

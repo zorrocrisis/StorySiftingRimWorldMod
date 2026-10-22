@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Verse;
@@ -185,6 +186,96 @@ namespace StoryRecognition
             string value = match.Groups["value"].Value;
             return value == "null" ? null : UnescapeJsonString(value);
         }
+
+        public static List<Dictionary<string, object>> ExtractSelectedPairs(string json)
+        {
+            var result = new List<Dictionary<string, object>>();
+
+            var match = Regex.Match(json, "\"selected_pairs\"\\s*:\\s*\\[");
+            if (!match.Success)
+                return result;
+
+            int pos = match.Index + match.Length;
+            int depth = 0;
+            bool inString = false;
+            bool escaped = false;
+            int objectStart = -1;
+
+            for (int i = pos; i < json.Length; i++)
+            {
+                char c = json[i];
+
+                if (inString)
+                {
+                    if (escaped)
+                        escaped = false;
+                    else if (c == '\\')
+                        escaped = true;
+                    else if (c == '"')
+                        inString = false;
+
+                    continue;
+                }
+
+                if (c == '"')
+                {
+                    inString = true;
+                }
+                else if (c == '{')
+                {
+                    if (depth == 0)
+                        objectStart = i;
+
+                    depth++;
+                }
+                else if (c == '}')
+                {
+                    depth--;
+
+                    if (depth == 0 && objectStart >= 0)
+                    {
+                        string obj = json.Substring(objectStart, i - objectStart + 1);
+                        result.Add(ParsePair(obj));
+                        objectStart = -1;
+                    }
+                }
+                else if (c == ']' && depth == 0)
+                {
+                    break;
+                }
+            }
+
+            return result;
+        }
+
+        private static Dictionary<string, object> ParsePair(string obj)
+        {
+            var pair = new Dictionary<string, object>();
+
+            var fields = Regex.Matches(
+                obj,
+                "\"(?<key>(?:\\\\.|[^\"\\\\])*)\"\\s*:\\s*(?<value>\"(?:\\\\.|[^\"\\\\])*\"|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?|null|true|false)");
+
+            foreach (Match field in fields)
+            {
+                string key = UnescapeJsonString("\"" + field.Groups["key"].Value + "\"");
+                string value = field.Groups["value"].Value;
+
+                if (value.StartsWith("\""))
+                    pair[key] = UnescapeJsonString(value);
+                else if (value == "null")
+                    pair[key] = null;
+                else if (value == "true" || value == "false")
+                    pair[key] = value == "true";
+                else if (value.Contains(".") || value.Contains("e") || value.Contains("E"))
+                    pair[key] = double.Parse(value, CultureInfo.InvariantCulture);
+                else
+                    pair[key] = long.Parse(value, CultureInfo.InvariantCulture);
+            }
+
+            return pair;
+        }
+
 
         /// <summary>
         /// Un-escapes a JSON string TOKEN (including its surrounding quotes)

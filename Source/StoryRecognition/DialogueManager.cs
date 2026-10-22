@@ -245,6 +245,7 @@ namespace StoryRecognition
             // Log the reply from the listener as well, for completeness
             info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainListener.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainListener.Name.ToStringShort}, {mainSpeaker.Name.ToStringShort}_FullInfo_{mainListener.Name.ToStringShort} responded with '{dialogueRecord.Reply}'";
 
+            /*
 #if SEPARATE_DIALOGUE_SIFT
             filePath = Path.Combine(MainEventLogGatherer.GetMainLogFolder(), dialogueLogFileName);
             MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainListener.Position), filePath: filePath);
@@ -252,6 +253,7 @@ namespace StoryRecognition
             Log.Message(info);
             MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainListener.Position));
 #endif
+            */
         }
 
         public void RecordDialogue(Pawn pawn, string eventId, string summary, string reportedVersion, string reply)
