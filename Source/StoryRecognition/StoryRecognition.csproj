@@ -79,6 +79,7 @@
     <Compile Include="ColonistsInfoUtils.cs" />
     <Compile Include="DialogueManager.cs" />
     <Compile Include="DialogueUtils.cs" />
+    <Compile Include="GlobalUtils.cs" />
     <Compile Include="HierarchicalClusteringUtils.cs" />
     <Compile Include="CompressionUtils .cs" />
     <Compile Include="ClustersUtil.cs" />

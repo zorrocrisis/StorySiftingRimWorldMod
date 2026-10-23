@@ -38,8 +38,7 @@ namespace StoryRecognition
         // Variables to write logs to file
         string fileName;
         static string logFilePath;
-        static string logFolder;
-
+ 
         // Auxiliary variables (health effects log)
         static bool IsMapLoaded = false;
 
@@ -157,7 +156,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
 
 
             }
@@ -170,7 +169,7 @@ namespace StoryRecognition
                 string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(dialogueLogFilePath, logFolder, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(dialogueLogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
             }
 
             // Preprocess and selection process only for dialogue logs
@@ -187,7 +186,6 @@ namespace StoryRecognition
                 CoroutineRunner.Instance.StartCoroutine(
                   pythonBridge.StartPythonCoroutine(
                       lolLogFilePath,
-                      logFolder,
                       GeneralUtils.PythonMode.ReferenceSifting,
                       referenceFilePath: referencePath,
                       targetReferenceCount: 3
@@ -205,7 +203,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+                        pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
 
             }
 
@@ -216,7 +214,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
             }
 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.P)
@@ -226,7 +224,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
 
             }
 
@@ -239,7 +237,7 @@ namespace StoryRecognition
                 // Parse the dialogue lines into the in-memory cache once, right after
                 // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
                 // proximity trigger, etc.) then just reads from memory, no per-call file I/O.
-                dialogueManager.LoadDialogueFromFile(Path.Combine(logFolder, "dialogue_file.txt"));
+                dialogueManager.LoadDialogueFromFile(Path.Combine(GlobalUtils.LogFolder, "dialogue_file.txt"));
 
             }
 
@@ -271,11 +269,6 @@ namespace StoryRecognition
                   
                 }
             }
-        }
-
-        public static string GetMainLogFolder()
-        {
-            return logFolder;
         }
 
         /// <summary>
@@ -373,28 +366,28 @@ namespace StoryRecognition
             string date = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
 
 #if ENABLE_DEMO
-                logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
+                GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
-            logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", "2026-10-19_16-41-02_TESTING_SIFTING_CHANNELS");
+            GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", "2026-10-19_16-41-02_TESTING_SIFTING_CHANNELS");
 
 #else
-            logFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
+            GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
 #endif
 
 #endif
 
 
             // Log paths
-            Directory.CreateDirectory(logFolder);
+            Directory.CreateDirectory(GlobalUtils.LogFolder);
             fileName = "all_events.txt";
-            logFilePath = Path.Combine(logFolder, fileName);
-            Directory.CreateDirectory(Path.GetDirectoryName(logFilePath));
-            File.WriteAllText(logFilePath, "");  // Creates an empty file
+            GlobalUtils.LogFilePath = Path.Combine(GlobalUtils.LogFolder, fileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.LogFilePath));
+            File.WriteAllText(GlobalUtils.LogFilePath, "");  // Creates an empty file
 
             // Characters bios
-            string charactersBiosOutputFilePath = logFilePath.Replace(".txt", "_charactersbios.txt");
+            string charactersBiosOutputFilePath = GlobalUtils.LogFilePath.Replace(".txt", "_charactersbios.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(charactersBiosOutputFilePath));
             string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
             File.WriteAllText(charactersBiosOutputFilePath, bioInfo);
@@ -438,7 +431,7 @@ namespace StoryRecognition
 #endif
             if(filePath == "")
             {
-                StoreLogInFileAsync(log, logFilePath);
+                StoreLogInFileAsync(log, GlobalUtils.LogFilePath);
             }
             else
             {

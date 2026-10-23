@@ -85,14 +85,14 @@ namespace StoryRecognition
         /// </summary>
         public IEnumerator StartPythonCoroutine(
             string logFilePath,
-            string logFolder,
             PythonMode pythonMode = PythonMode.FullDemo,
             string generationMode = null,
             string referenceFilePath = null,
             int targetReferenceCount = 0)
         {
 
-            Task task = StartPythonAsync(logFilePath, logFolder, pythonMode, generationMode, referenceFilePath, targetReferenceCount);
+
+            Task task = StartPythonAsync(logFilePath, pythonMode, generationMode, referenceFilePath, targetReferenceCount);
 
             while (!task.IsCompleted)
                 yield return null;
@@ -107,7 +107,6 @@ namespace StoryRecognition
         /// </summary>
         public async Task StartPythonAsync(
             string logFilePath,
-            string logFolder,
             PythonMode pythonMode = PythonMode.FullDemo,
             string generationMode = null,
             string referenceFilePath = null,
@@ -233,7 +232,7 @@ namespace StoryRecognition
                     }
                     else if (pythonMode == PythonMode.GenerateFromNarrative)
                     {
-                        string inputNarrativePath = Path.Combine(logFolder, "narrative_file.txt");
+                        string inputNarrativePath = Path.Combine(GlobalUtils.LogFolder, "narrative_file.txt");
                         preprocessJson = await RunPythonGenerateFromNarrative(inputNarrativePath, charactersBiosPath, generationMode, castBlockPath: castBlockPath);
                     }
 
@@ -265,12 +264,12 @@ namespace StoryRecognition
                     if (generationMode == "dialogue")
                     {
                         generatedContentFileName = "dialogue_file.txt";
-                        await GeneralUtils.AppendJsonArrayAsync(Path.Combine(logFolder, generatedContentFileName), story);
+                        await GeneralUtils.AppendJsonArrayAsync(Path.Combine(GlobalUtils.LogFolder, generatedContentFileName), story);
                     }
                     else if (generationMode == "narrative")
                     {
                         generatedContentFileName = "narrative_file.txt";
-                        await GeneralUtils.WriteToFileAsync(Path.Combine(logFolder, generatedContentFileName), story);
+                        await GeneralUtils.WriteToFileAsync(Path.Combine(GlobalUtils.LogFolder, generatedContentFileName), story);
 
                     }
 
@@ -304,8 +303,7 @@ namespace StoryRecognition
                     List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
 
 
-                    // WRITE TO FILE????
-                    Log.Warning(selectedPairs[0]["ncd"].ToString());
+                    await WriteDictsToFileAsync(logFilePath.Replace(".txt", "_reference_sifting_output.txt"), selectedPairs);
 
                 }
             }

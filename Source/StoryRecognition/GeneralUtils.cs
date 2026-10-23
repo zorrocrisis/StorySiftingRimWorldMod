@@ -112,6 +112,38 @@ namespace StoryRecognition
             }
         }
 
+        /// <summary>Writes all lines to the file at path, serialized via fileSemaphore.</summary>
+        public static async Task WriteDictsToFileAsync(string path, List<Dictionary<string, object>> listDict)
+        {
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+            }
+
+            await fileSemaphore.WaitAsync();
+            try
+            {
+
+                using (StreamWriter writer = new StreamWriter(path))
+                {
+                    foreach (Dictionary<string, object> dictionary in listDict)
+                    {
+                        foreach (KeyValuePair<string, object> item in dictionary)
+                        {
+                            await writer.WriteLineAsync($"{item.Key}={item.Value.ToString()}");
+                        }
+
+                        // Separate each dictionary with a blank line
+                        await writer.WriteLineAsync();
+                    }
+                }
+            }
+            finally
+            {
+                fileSemaphore.Release();
+            }
+        }
+
         public static async Task AppendJsonArrayAsync(string path, string content)
         {
             await fileSemaphore.WaitAsync();
