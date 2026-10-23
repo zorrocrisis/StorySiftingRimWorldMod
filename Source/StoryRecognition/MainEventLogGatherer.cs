@@ -36,7 +36,6 @@ namespace StoryRecognition
     public class MainEventLogGatherer : ModBase
     {
         // Variables to write logs to file
-        string fileName;
         static string logFilePath;
  
         // Auxiliary variables (health effects log)
@@ -237,7 +236,7 @@ namespace StoryRecognition
                 // Parse the dialogue lines into the in-memory cache once, right after
                 // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
                 // proximity trigger, etc.) then just reads from memory, no per-call file I/O.
-                dialogueManager.LoadDialogueFromFile(Path.Combine(GlobalUtils.LogFolder, "dialogue_file.txt"));
+                dialogueManager.LoadDialogueFromFile(Path.Combine(GlobalUtils.LoggingFolder, "dialogue_file.txt"));
 
             }
 
@@ -370,7 +369,7 @@ namespace StoryRecognition
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
-            GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", "2026-10-19_16-41-02_TESTING_SIFTING_CHANNELS");
+            GlobalUtils.LoggingFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", "2026-10-19_16-41-02_TESTING_SIFTING_CHANNELS");
 
 #else
             GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
@@ -378,19 +377,17 @@ namespace StoryRecognition
 
 #endif
 
+            GlobalUtils.RefreshLogFolderPath(GlobalUtils.LoggingFolder);
 
-            // Log paths
-            Directory.CreateDirectory(GlobalUtils.LogFolder);
-            fileName = "all_events.txt";
-            GlobalUtils.LogFilePath = Path.Combine(GlobalUtils.LogFolder, fileName);
+            // Create a directory for the event logs
+            Directory.CreateDirectory(GlobalUtils.LoggingFolder);
             Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.LogFilePath));
             File.WriteAllText(GlobalUtils.LogFilePath, "");  // Creates an empty file
 
             // Characters bios
-            string charactersBiosOutputFilePath = GlobalUtils.LogFilePath.Replace(".txt", "_charactersbios.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(charactersBiosOutputFilePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.CharactersBiosFilePath));
             string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
-            File.WriteAllText(charactersBiosOutputFilePath, bioInfo);
+            File.WriteAllText(GlobalUtils.CharactersBiosFilePath, bioInfo);
         }
 
         /// <summary>Resets per-session state and constructs the pipeline components (NarrativeGenerator, PythonBridge) for a newly loaded map.</summary>

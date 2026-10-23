@@ -33,7 +33,7 @@ namespace StoryRecognition
 
         public string GetDialogueLogFilePath()
         {
-            return Path.Combine(GlobalUtils.LogFolder, dialogueLogFileName);
+            return Path.Combine(GlobalUtils.LoggingFolder, dialogueLogFileName);
         }
 
         public void ConnectToSpeechBubbleManager(SpeechBubbleManager speechBubbleManager)
@@ -235,7 +235,7 @@ namespace StoryRecognition
             string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
 
 #if SEPARATE_DIALOGUE_SIFT
-            string filePath = Path.Combine(GlobalUtils.LogFolder, dialogueLogFileName);
+            string filePath = Path.Combine(GlobalUtils.LoggingFolder, dialogueLogFileName);
             MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: filePath);
 #else 
             Log.Message(info);

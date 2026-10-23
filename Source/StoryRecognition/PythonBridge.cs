@@ -1,8 +1,6 @@
 ﻿
 #define USING_CAST_BLOCK // increases memory usage and execution time, but allows for more accurate character representation in generated stories
 
-#define USING_SEPARATE_SIFTING_CHANNELS
-
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -38,9 +36,6 @@ namespace StoryRecognition
 
     public class PythonBridge
     {
-        private readonly string exeDir;
-        private readonly string exePath;
-        private readonly string siftingParametersFilePath;
 
 #if USING_CAST_BLOCK
         private string currentCastBlock;
@@ -60,11 +55,6 @@ namespace StoryRecognition
 
         public PythonBridge()
         {
-            // Path is C:\...\RimWorld.v1.5.4241.ALL.DLC\RimWorldWin64_Data\StreamingAssets
-            exeDir = System.IO.Path.Combine(Application.streamingAssetsPath, "Sipport_12_10_2026");
-            exePath = System.IO.Path.Combine(exeDir, "sipport.exe");
-            siftingParametersFilePath = System.IO.Path.Combine(exeDir, "sifting_parameters.txt");
-
             preprocessor = new GameInfoPreprocessingAsync();
 
             // Ensure we correctly clean everything, editor or build
@@ -118,16 +108,12 @@ namespace StoryRecognition
             // Get structured logs from raw log data
             (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
 
-            // Full logs = logFilePath (.txt)
-            // Descriptions only = logFilePath_descriptionsonly (.txt)
-
-            string charactersBiosPath = logFilePath.Replace(".txt", "_charactersbios.txt");
 
             try
             {
                 if (pythonMode == PythonMode.FullDemo)
                 {
-                    await RunPythonFullDemo(completeLogFilePath, charactersBiosPath);
+                    await RunPythonFullDemo(completeLogFilePath, GlobalUtils.CharactersBiosFilePath);
                 }
                 else if (pythonMode == PythonMode.Preprocess)
                 {
@@ -158,7 +144,7 @@ namespace StoryRecognition
                 {
                     // Load the current sifting parameters from the file, so we can pass them to the Python process.
                     Dictionary<string, string> siftingParameters =
-                        await ReadSiftingParametersAsync(siftingParametersFilePath);
+                        await ReadSiftingParametersAsync(GlobalUtils.SiftingParametersFilePath);
 
                     string preprocessJson = await RunPythonPreprocessAndSelect(
                                             completeLogFilePath,
@@ -190,10 +176,6 @@ namespace StoryRecognition
                     currentCastBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
                     await WriteCastBlockToFile(logFilePath, currentCastBlock);
                     Log.Warning($"[IGN_P] [Python] Cast block built: {currentCastBlock}");
-
-#if USING_SEPARATE_SIFTING_CHANNELS
-                    await WriteAllLinesToFileAsync(logFilePath.Replace(".txt", "_sifting_channel.txt"), finalLogPoolFull);
-#endif 
 
 #endif
 
@@ -227,13 +209,11 @@ namespace StoryRecognition
 
                     if (pythonMode == PythonMode.GenerateFromLogs)
                     {
-                        string finalLogFilePath = logFilePath.Replace(".txt", "_final_logs.txt");
-                        preprocessJson = await RunPythonGenerateFromLogs(finalLogFilePath, charactersBiosPath, generationMode, castBlockPath: castBlockPath);
+                        preprocessJson = await RunPythonGenerateFromLogs(GlobalUtils.FinalSiftedLogsFilePath, generationMode, castBlockPath: castBlockPath);
                     }
                     else if (pythonMode == PythonMode.GenerateFromNarrative)
                     {
-                        string inputNarrativePath = Path.Combine(GlobalUtils.LogFolder, "narrative_file.txt");
-                        preprocessJson = await RunPythonGenerateFromNarrative(inputNarrativePath, charactersBiosPath, generationMode, castBlockPath: castBlockPath);
+                        preprocessJson = await RunPythonGenerateFromNarrative(GlobalUtils.GeneratedNarrativeFilePath, generationMode, castBlockPath: castBlockPath);
                     }
 
                     if (preprocessJson == null)
@@ -259,17 +239,13 @@ namespace StoryRecognition
                     // Keep it around if we need to re-inspect it later without re-running the process.
                     _lastPreprocessJson = preprocessJson;
 
-                    string generatedContentFileName = "";
-
                     if (generationMode == "dialogue")
                     {
-                        generatedContentFileName = "dialogue_file.txt";
-                        await GeneralUtils.AppendJsonArrayAsync(Path.Combine(GlobalUtils.LogFolder, generatedContentFileName), story);
+                        await GeneralUtils.AppendJsonArrayAsync(GlobalUtils.GeneratedDialogueFilePath, story);
                     }
                     else if (generationMode == "narrative")
                     {
-                        generatedContentFileName = "narrative_file.txt";
-                        await GeneralUtils.WriteToFileAsync(Path.Combine(GlobalUtils.LogFolder, generatedContentFileName), story);
+                        await GeneralUtils.WriteToFileAsync(GlobalUtils.GeneratedNarrativeFilePath, story);
 
                     }
 
@@ -303,7 +279,7 @@ namespace StoryRecognition
                     List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
 
 
-                    await WriteDictsToFileAsync(logFilePath.Replace(".txt", "_reference_sifting_output.txt"), selectedPairs);
+                    await WriteDictsToFileAsync(GlobalUtils.ReferenceSiftingFilePath, selectedPairs);
 
                 }
             }
@@ -329,9 +305,9 @@ namespace StoryRecognition
             pythonProcess = new Process();
             pythonProcess.StartInfo = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = GlobalUtils.ExePath,
                 Arguments = argsBuilder.ToString(),
-                WorkingDirectory = exeDir,
+                WorkingDirectory = GlobalUtils.ExeFolder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,   // capture errors too, not just stdout
@@ -378,9 +354,9 @@ namespace StoryRecognition
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = GlobalUtils.ExePath,
                 Arguments = argsBuilder.ToString(),          // <-- the only functional change vs. StartPythonProcess
-                WorkingDirectory = exeDir,
+                WorkingDirectory = GlobalUtils.ExeFolder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -459,9 +435,9 @@ namespace StoryRecognition
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = GlobalUtils.ExePath,
                 Arguments = argsBuilder.ToString(),
-                WorkingDirectory = exeDir,
+                WorkingDirectory = GlobalUtils.ExeFolder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -522,7 +498,6 @@ namespace StoryRecognition
         /// </summary>
         public async Task<string> RunPythonGenerateFromLogs(
             string finalLogPoolPath,
-            string charactersBiosPath,
             string generationMode = "narrative", //"narrative" | "dialogue",
             string castBlockPath = null
             )
@@ -530,7 +505,7 @@ namespace StoryRecognition
 
             var argsBuilder = new StringBuilder("generate_from_logs");
             argsBuilder.Append($" --final-log-pool \"{finalLogPoolPath}\"");
-            argsBuilder.Append($" --bios-log \"{charactersBiosPath}\"");
+            argsBuilder.Append($" --bios-log \"{GlobalUtils.CharactersBiosFilePath}\"");
             argsBuilder.Append($" --generation-mode {generationMode}");
             
             if(castBlockPath != null)
@@ -541,9 +516,9 @@ namespace StoryRecognition
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = GlobalUtils.ExePath,
                 Arguments = argsBuilder.ToString(),
-                WorkingDirectory = exeDir,
+                WorkingDirectory = GlobalUtils.ExeFolder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -605,7 +580,6 @@ namespace StoryRecognition
         /// </summary>
         public async Task<string> RunPythonGenerateFromNarrative(
             string inputNarrativePath,
-            string charactersBiosPath,
             string generationMode = "narrative", //"narrative" | "dialogue"
             string castBlockPath = null
             )
@@ -613,7 +587,7 @@ namespace StoryRecognition
 
             var argsBuilder = new StringBuilder("generate_from_narrative");
             argsBuilder.Append($" --input-narrative-path \"{inputNarrativePath}\"");
-            argsBuilder.Append($" --bios-log \"{charactersBiosPath}\"");
+            argsBuilder.Append($" --bios-log \"{GlobalUtils.CharactersBiosFilePath}\"");
             argsBuilder.Append($" --generation-mode {generationMode}");
 
             if (castBlockPath != null)
@@ -624,9 +598,9 @@ namespace StoryRecognition
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = GlobalUtils.ExePath,
                 Arguments = argsBuilder.ToString(),
-                WorkingDirectory = exeDir,
+                WorkingDirectory = GlobalUtils.ExeFolder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -700,9 +674,9 @@ namespace StoryRecognition
             var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = GlobalUtils.ExePath,
                 Arguments = argsBuilder.ToString(),
-                WorkingDirectory = exeDir,
+                WorkingDirectory = GlobalUtils.ExeFolder,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -810,34 +784,27 @@ namespace StoryRecognition
         public async Task WriteCastBlockToFile(string logFilePath, string castBlock)
         {
             // Write the cast block to a file for inspection
-            string castBlockDir = logFilePath.Replace(".txt", "_cast_block.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(castBlockDir));
-            await GeneralUtils.WriteAllLinesToFileAsync(castBlockDir, new List<string> { castBlock });
+            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.GeneratedCastBlockFilePath));
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.GeneratedCastBlockFilePath, new List<string> { castBlock });
         }
 
         public async Task WriteUniqueLogsToFiles(string logFilePath, List<string> uniqueLogs, List<string> uniqueLogsAfterFiltering,
                                         Dictionary<string, int> counts, Dictionary<string, string> visibility)
         {
             // Write the unique logs (with counts) to a file for inspection
-            string uniqueLogsDir = logFilePath.Replace(".txt", "_unique_logs.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(uniqueLogsDir));
-            await GeneralUtils.WriteAllLinesToFileAsync(uniqueLogsDir, GeneralUtils.FormatLogsWithCounts(uniqueLogs, counts));
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.DeduplicatedLogsFilePath, GeneralUtils.FormatLogsWithCounts(uniqueLogs, counts));
 
             // Write the unique logs after filtering (with counts) to a file for inspection
-            string uniqueLogsAfterFilteringDir = logFilePath.Replace(".txt", "_unique_logs_after_filtering.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(uniqueLogsAfterFilteringDir));
             List<string> temp = GeneralUtils.FormatLogsWithCountsAndVisibility(uniqueLogsAfterFiltering, counts, visibility);
-            await GeneralUtils.WriteAllLinesToFileAsync(uniqueLogsAfterFilteringDir, temp);
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.PostFilteringLogsFilePath, temp);
         }
 
         public async Task WriteFinalLogsToFiles(string logFilePath, List<string> finalLogs,
                                 Dictionary<string, int> counts, Dictionary<string, string> visibility)
         {
-            string finalLogPoolDir = logFilePath.Replace(".txt", "_final_logs.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(finalLogPoolDir));
 
             List<string> temp = GeneralUtils.FormatLogsWithCountsAndVisibility(finalLogs, counts, visibility);
-            await GeneralUtils.WriteAllLinesToFileAsync(finalLogPoolDir, temp);
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.FinalSiftedLogsFilePath, temp);
         }
 
         private async Task<Dictionary<string, string>> ReadSiftingParametersAsync(string filePath)
