@@ -178,12 +178,12 @@ namespace StoryRecognition
 
             var match = Regex.Match(
                 json,
-                "\"highest_ncd\"\\s*:\\s*\\{.*?\\}\\s*,\\s*\"short_to_full\"\\s*:\\s*\\[(?<body>.*?)\\]",
+                "\"short_to_full\"\\s*:\\s*\\{(?<body>.*?)\\}",
                 RegexOptions.Singleline);
 
             if (!match.Success)
             {
-                Log.Warning("[IGN_P] [ExtractVisibility] No match");
+                Log.Warning("[IGN_P] [ExtractShortToFullLogDict] No match");
                 return result;
             }
 

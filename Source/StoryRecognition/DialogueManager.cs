@@ -22,19 +22,12 @@ namespace StoryRecognition
         private readonly List<DialogueRecord> commonDialoguePool = new List<DialogueRecord>();
         private Dictionary<string, List<DialogueRecord>> uniqueDialogueLines = new Dictionary<string, List<DialogueRecord>>();
         private SpeechBubbleManager speechBubbleManager;
-        private const string dialogueLogFileName = "dialogue_logs.txt";
 
         public DialogueManager(Game game)
         {
-            string utterancesFolder = System.IO.Path.Combine(Application.streamingAssetsPath, "Utterances");
-            string utterancesFile = System.IO.Path.Combine(utterancesFolder, "utterances.txt");
-            genericUtterances = File.ReadAllLines(utterancesFile);
+            genericUtterances = File.ReadAllLines(GlobalUtils.UtterancesFilePath);
         }
 
-        public string GetDialogueLogFilePath()
-        {
-            return Path.Combine(GlobalUtils.LoggingFolder, dialogueLogFileName);
-        }
 
         public void ConnectToSpeechBubbleManager(SpeechBubbleManager speechBubbleManager)
         {
@@ -235,8 +228,7 @@ namespace StoryRecognition
             string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
 
 #if SEPARATE_DIALOGUE_SIFT
-            string filePath = Path.Combine(GlobalUtils.LoggingFolder, dialogueLogFileName);
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: filePath);
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: GlobalUtils.DialogueLogsFilePath);
 #else 
             Log.Message(info);
             MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));

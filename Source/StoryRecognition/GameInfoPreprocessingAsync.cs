@@ -37,31 +37,19 @@ namespace StoryRecognition
             Log.Warning("[IGN_P] GetLogEventsAsync");
 
             // Create directories for formatted output files
-            string formattedCompleteOutputFilePath = filePath.Replace(".txt", "_complete.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(formattedCompleteOutputFilePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.FormattedEventLogsFilePath));
 
             // Format the input lines and write them to output file path
             List<string> inputLines = await GeneralUtils.ReadFileAsync(filePath);
             List<string> formattedLines = await Task.Run(() => FormatLines(inputLines));
-            await GeneralUtils.WriteAllLinesToFileAsync(formattedCompleteOutputFilePath, formattedLines);
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.FormattedEventLogsFilePath, formattedLines);
 
             // Get the log events as class instances
             List<LogEvent> logEvents = await Task.Run(() => BuildEvents(formattedLines));
 
             Log.Warning("[IGN_P] Finished processing log events.");
 
-            return (logEvents, formattedCompleteOutputFilePath);
-        }
-
-        public async Task WriteLogsWithTags(string filePath, List<LogEvent> finalLogList, string fileName, bool visibilityTag = false, bool countTag = false)
-        {
-            string formattedFinalOutputFilePath = filePath.Replace(".txt", fileName);
-            Directory.CreateDirectory(Path.GetDirectoryName(formattedFinalOutputFilePath));
-
-            List<string> finalLogStringList = finalLogList.Select(log => log.ToShortString(visibilityTag: visibilityTag, countTag: countTag)).ToList();
-
-            await GeneralUtils.WriteAllLinesToFileAsync(formattedFinalOutputFilePath, finalLogStringList);
-
+            return (logEvents, GlobalUtils.FormattedEventLogsFilePath);
         }
 
         private List<string> FormatLines(List<string> inputLines)

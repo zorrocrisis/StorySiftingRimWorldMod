@@ -109,19 +109,21 @@ namespace StoryRecognition
             float startingTime = Time.time;
 
 
-            // Get structured logs from raw log data
-            (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
-
-
             try
             {
                 if (pythonMode == PythonMode.FullDemo)
                 {
-                    await RunPythonFullDemo(completeLogFilePath, GlobalUtils.CharactersBiosFilePath);
+                    // Get structured logs from raw log data
+                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
+
+                    await RunPythonFullDemo(GlobalUtils.FormattedEventLogsFilePath, GlobalUtils.CharactersBiosFilePath);
                 }
                 else if (pythonMode == PythonMode.Preprocess)
                 {
-                    string preprocessJson = await RunPythonPreprocess(completeLogFilePath);
+                    // Get structured logs from raw log data
+                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
+
+                    string preprocessJson = await RunPythonPreprocess(GlobalUtils.FormattedEventLogsFilePath);
 
                     if (preprocessJson == null)
                     {
@@ -146,12 +148,15 @@ namespace StoryRecognition
                 }
                 else if (pythonMode == PythonMode.PreprocessAndSelect)
                 {
+                    // Get structured logs from raw log data
+                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
+
                     // Load the current sifting parameters from the file, so we can pass them to the Python process.
                     Dictionary<string, string> siftingParameters =
                         await ReadSiftingParametersAsync(GlobalUtils.SiftingParametersFilePath);
 
                     string preprocessJson = await RunPythonPreprocessAndSelect(
-                                            completeLogFilePath,
+                                            GlobalUtils.FormattedEventLogsFilePath,
                                             ncdThreshold: float.Parse(siftingParameters["ncdThreshold"]),
                                             targetCount: int.Parse(siftingParameters["target_count"]),
                                             control: siftingParameters["control"], // "fixed_depth" | "target_count"
@@ -178,7 +183,7 @@ namespace StoryRecognition
                     // Create cast list for final log pool, if available
                     List<string> finalLogPoolFull = PreprocessJsonParser.ExtractFinalLogPoolFull(preprocessJson);
                     currentCastBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
-                    await WriteCastBlockToFile(logFilePath, currentCastBlock);
+                    await WriteCastBlockToFile(currentCastBlock);
                     Log.Warning($"[IGN_P] [Python] Cast block built: {currentCastBlock}");
 
 #endif
@@ -202,7 +207,7 @@ namespace StoryRecognition
 
 #if USING_REFERENCE_SIFTING
                     Dictionary<string, string> shortLogToFullLogDict = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson);
-                    await WriteFinalFullLogsToFiles(finalLogPoolFull, shortLogToFullLogDict, counts, visibility, GlobalUtils.FinalSiftedFullLogsFilePath);
+                    await WriteFinalFullLogsToFiles(finalLogPoolFull, shortLogToFullLogDict, counts, visibility, GlobalUtils.SiftedFullLogsFilePath);
 #endif
 
                     Log.Message($"[IGN_P] [Python] Wrote unique and final logs to files.");
@@ -219,7 +224,7 @@ namespace StoryRecognition
 
                     if (pythonMode == PythonMode.GenerateFromLogs)
                     {
-                        preprocessJson = await RunPythonGenerateFromLogs(GlobalUtils.FinalSiftedLogsFilePath, generationMode, castBlockPath: castBlockPath);
+                        preprocessJson = await RunPythonGenerateFromLogs(GlobalUtils.SiftedShortLogsFilePath, generationMode, castBlockPath: castBlockPath);
                     }
                     else if (pythonMode == PythonMode.GenerateFromNarrative)
                     {
@@ -803,7 +808,7 @@ namespace StoryRecognition
             }
         }
 
-        public async Task WriteCastBlockToFile(string logFilePath, string castBlock)
+        public async Task WriteCastBlockToFile(string castBlock)
         {
             // Write the cast block to a file for inspection
             Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.GeneratedCastBlockFilePath));
@@ -818,7 +823,7 @@ namespace StoryRecognition
 
             // Write the unique logs after filtering (with counts) to a file for inspection
             List<string> temp = GeneralUtils.FormatLogsWithCountsAndVisibility(uniqueLogsAfterFiltering, counts, visibility);
-            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.PostFilteringLogsFilePath, temp);
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.SiftedShortLogsFilePath, temp);
         }
 
         public async Task WriteFinalLogsToFiles(List<string> finalLogs,
@@ -826,7 +831,7 @@ namespace StoryRecognition
         {
 
             List<string> temp = GeneralUtils.FormatLogsWithCountsAndVisibility(finalLogs, counts, visibility);
-            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.FinalSiftedLogsFilePath, temp);
+            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.SiftedShortLogsFilePath, temp);
         }
 
         public async Task WriteFinalFullLogsToFiles(List<string> finalFullLogs, Dictionary<string, string> shortToFull,

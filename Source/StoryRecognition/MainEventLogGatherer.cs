@@ -30,6 +30,7 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 using static System.Net.Mime.MediaTypeNames;
+using static System.Net.WebRequestMethods;
 
 namespace StoryRecognition
 {
@@ -155,7 +156,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(GlobalUtils.LogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
 
 
             }
@@ -165,7 +166,7 @@ namespace StoryRecognition
                 Messages.Message(new Message("[IGN_P] F10 pressed, selecting and preprocessing dialogue only...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
-                string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
+                string dialogueLogFilePath = GlobalUtils.DialogueLogsFilePath;
 
                 CoroutineRunner.Instance.StartCoroutine(
                     pythonBridge.StartPythonCoroutine(dialogueLogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
@@ -177,18 +178,29 @@ namespace StoryRecognition
                 Messages.Message(new Message("[IGN_P] X pressed, selecting and preprocessing dialogue only...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
-                string dialogueLogFilePath = dialogueManager.GetDialogueLogFilePath();
-
-                string lolLogFilePath = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\eventsS1.txt";
-                string referencePath = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\dialogueS2.txt";
-
                 CoroutineRunner.Instance.StartCoroutine(
                   pythonBridge.StartPythonCoroutine(
-                      lolLogFilePath,
+                      GlobalUtils.SiftedFullLogsFilePath,
                       GeneralUtils.PythonMode.ReferenceSifting,
-                      referenceFilePath: referencePath,
-                      targetReferenceCount: 3
+                      referenceFilePath: GlobalUtils.DialogueLogsFilePath,
+                      targetReferenceCount: 3 // will be 6 logs
                   ));
+
+            }
+
+            // Preprocess and selection process only for dialogue logs
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.B)
+            {
+                Messages.Message(new Message("[IGN_P] B pressed, merging only...",
+                                        MessageTypeDefOf.NegativeHealthEvent));
+
+                CoroutineRunner.Instance.StartCoroutine(
+                    SiftingChannelsUtils.SiftLogsCoroutine(
+                        GlobalUtils.ReferenceSiftingFullLogsFilePath,
+                        GlobalUtils.SiftedFullLogsFilePath,
+                        GlobalUtils.SiftingChannelsShortLogsFilePath,
+                        SiftingChannelsUtils.SortOrder.OldestFirst
+                ));
 
             }
 #endif
@@ -202,7 +214,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+                        pythonBridge.StartPythonCoroutine(GlobalUtils.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
 
             }
 
@@ -213,7 +225,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(GlobalUtils.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
             }
 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.P)
@@ -369,7 +381,7 @@ namespace StoryRecognition
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
-            GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels";
+            GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\SimulatedDay2";
 
 #else
             GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
@@ -382,12 +394,12 @@ namespace StoryRecognition
             // Create a directory for the event logs
             Directory.CreateDirectory(GlobalUtils.LoggingFolder);
             Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.LogFilePath));
-            File.WriteAllText(GlobalUtils.LogFilePath, "");  // Creates an empty file
+            System.IO.File.WriteAllText(GlobalUtils.LogFilePath, "");  // Creates an empty file
 
             // Characters bios
             Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.CharactersBiosFilePath));
             string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
-            File.WriteAllText(GlobalUtils.CharactersBiosFilePath, bioInfo);
+            System.IO.File.WriteAllText(GlobalUtils.CharactersBiosFilePath, bioInfo);
         }
 
         /// <summary>Resets per-session state and constructs the pipeline components (NarrativeGenerator, PythonBridge) for a newly loaded map.</summary>
