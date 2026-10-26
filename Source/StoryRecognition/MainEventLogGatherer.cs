@@ -369,7 +369,7 @@ namespace StoryRecognition
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
-            GlobalUtils.LoggingFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", "2026-10-19_16-41-02_TESTING_SIFTING_CHANNELS");
+            GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels";
 
 #else
             GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);

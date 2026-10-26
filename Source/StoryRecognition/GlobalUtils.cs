@@ -23,39 +23,47 @@ namespace StoryRecognition
 
         // Log events
         public static string LogFileName = "event_logs.txt";
-        public static string LogFilePath = System.IO.Path.Combine(LoggingFolder, LogFileName);
+        public static string LogFilePath;
 
         // Characters' Bios
         public static string CharactersBiosFileName = "character_bios.txt";
-        public static string CharactersBiosFilePath = System.IO.Path.Combine(LoggingFolder, CharactersBiosFileName);
+        public static string CharactersBiosFilePath;
 
         // Narrative file
         public static string GeneratedNarrativeFileName = "generated_narrative.txt";
-        public static string GeneratedNarrativeFilePath = System.IO.Path.Combine(LoggingFolder, GeneratedNarrativeFileName);
+        public static string GeneratedNarrativeFilePath;
 
         // Dialogue file
         public static string GeneratedDialogueFileName = "generated_dialogue.txt";
-        public static string GeneratedDialogueFilePath = System.IO.Path.Combine(LoggingFolder, GeneratedDialogueFileName);
+        public static string GeneratedDialogueFilePath;
 
         // Cast block file
         public static string GeneratedCastBlockFileName = "generated_cast_block.txt";
-        public static string GeneratedCastBlockFilePath = System.IO.Path.Combine(LoggingFolder, GeneratedCastBlockFileName);
+        public static string GeneratedCastBlockFilePath;
 
         // Unique logs file
         public static string DeduplicatedLogsFileName = "deduplicated_logs.txt";
-        public static string DeduplicatedLogsFilePath = System.IO.Path.Combine(LoggingFolder, DeduplicatedLogsFileName);
+        public static string DeduplicatedLogsFilePath;
 
         // Post filtering logs file
         public static string PostFilteringLogsFileName = "post_filtering_logs.txt";
-        public static string PostFilteringLogsFilePath = System.IO.Path.Combine(LoggingFolder, PostFilteringLogsFileName);
+        public static string PostFilteringLogsFilePath;
 
         // Final sifted logs file
         public static string FinalSiftedLogsFileName = "final_sifted_logs.txt";
-        public static string FinalSiftedLogsFilePath = System.IO.Path.Combine(LoggingFolder, FinalSiftedLogsFileName);
+        public static string FinalSiftedLogsFilePath;
+
+        // Final sifted logs file
+        public static string FinalSiftedFullLogsFileName = "final_sifted_full_logs.txt";
+        public static string FinalSiftedFullLogsFilePath;
+
+        // Reference sifting debug file
+        public static string ReferenceSiftingDebugFileName = "reference_sifting_debug.txt";
+        public static string ReferenceSiftingDebugFilePath;
 
         // Reference sifting output file
-        public static string ReferenceSiftingFileName = "reference_sifting_output.txt";
-        public static string ReferenceSiftingFilePath = System.IO.Path.Combine(LoggingFolder, ReferenceSiftingFileName);
+        public static string ReferenceSiftingFullLogsFileName = "reference_sifting_full_logs.txt";
+        public static string ReferenceSiftingFullLogsFilePath;
 
         public static void RefreshLogFolderPath(string newLogFolderPath)
         {
@@ -69,12 +77,14 @@ namespace StoryRecognition
             GeneratedCastBlockFilePath = System.IO.Path.Combine(LoggingFolder, GeneratedCastBlockFileName);
 
             DeduplicatedLogsFilePath = System.IO.Path.Combine(LoggingFolder, DeduplicatedLogsFileName);
-
             PostFilteringLogsFilePath = System.IO.Path.Combine(LoggingFolder, PostFilteringLogsFileName);
 
             FinalSiftedLogsFilePath = System.IO.Path.Combine(LoggingFolder, FinalSiftedLogsFileName);
+            FinalSiftedFullLogsFilePath = System.IO.Path.Combine(LoggingFolder, FinalSiftedFullLogsFileName);
 
-            ReferenceSiftingFilePath = System.IO.Path.Combine(LoggingFolder, ReferenceSiftingFileName);
+            ReferenceSiftingDebugFilePath = System.IO.Path.Combine(LoggingFolder, ReferenceSiftingDebugFileName);
+            ReferenceSiftingFullLogsFilePath = System.IO.Path.Combine(LoggingFolder, ReferenceSiftingFullLogsFileName);
+
         }
     }
 }

@@ -1,6 +1,8 @@
 ﻿
 #define USING_CAST_BLOCK // increases memory usage and execution time, but allows for more accurate character representation in generated stories
 
+#define USING_REFERENCE_SIFTING
+
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -12,11 +14,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
+using Verse.Noise;
 using static StoryRecognition.GeneralUtils;
 
 
@@ -135,7 +139,7 @@ namespace StoryRecognition
 
                     Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs");
 
-                    await WriteUniqueLogsToFiles(logFilePath, uniqueLogs, uniqueLogs, counts, visibility);
+                    await WriteUniqueLogsToFiles(uniqueLogs, uniqueLogs, counts, visibility);
 
                     Log.Message($"[IGN_P] [Python] Wrote unique logs to files.");
 
@@ -190,10 +194,16 @@ namespace StoryRecognition
                     Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs, {uniqueLogsAfterFiltering.Count} after filtering, " +
                                 $"{finalLogPoolShort.Count} in final pool.");
 
-                    await WriteUniqueLogsToFiles(logFilePath, uniqueLogs, uniqueLogsAfterFiltering, counts, visibility);
+                    await WriteUniqueLogsToFiles(uniqueLogs, uniqueLogsAfterFiltering, counts, visibility);
 
-                    // Write the final (chronologically-ordered) log pool -- full text, one per line
-                    await WriteFinalLogsToFiles(logFilePath, finalLogPoolShort, counts, visibility);
+                    // Write the final (chronologically-ordered) log pool -- description only, one per line
+                    await WriteFinalLogsToFiles(finalLogPoolShort, counts, visibility);
+
+
+#if USING_REFERENCE_SIFTING
+                    Dictionary<string, string> shortLogToFullLogDict = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson);
+                    await WriteFinalFullLogsToFiles(finalLogPoolFull, shortLogToFullLogDict, counts, visibility, GlobalUtils.FinalSiftedFullLogsFilePath);
+#endif
 
                     Log.Message($"[IGN_P] [Python] Wrote unique and final logs to files.");
                 }
@@ -278,8 +288,20 @@ namespace StoryRecognition
 
                     List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
 
+                    Dictionary<string, string> shortToFull = PreprocessJsonParser.ExtractReferenceShortToFullLogDict1(preprocessJson);
+                    Dictionary<string, string> visibility = PreprocessJsonParser.ExtractReferenceVisibility1(preprocessJson);
+                    Dictionary<string, int> counts = PreprocessJsonParser.ExtractReferenceCounts1(preprocessJson);
 
-                    await WriteDictsToFileAsync(GlobalUtils.ReferenceSiftingFilePath, selectedPairs);
+                    // Debugging file
+                    await WriteDictsToFileAsync(GlobalUtils.ReferenceSiftingDebugFilePath, selectedPairs);
+
+                    // Non-debugging file
+                    // event_log_full + dialogue_log_full
+                    List<string> fullLogs = PreprocessJsonParser.GetFullLogsFromSelectedPairs(selectedPairs);
+                    await WriteFinalFullLogsToFiles(fullLogs, shortToFull, counts, visibility, GlobalUtils.ReferenceSiftingFullLogsFilePath);
+
+                    //List<string> shortLogs = PreprocessJsonParser.GetShortLogsFromSelectedPairs(selectedPairs);
+                    //await WriteAllLinesToFileAsync(GlobalUtils.ReferenceSiftingOutputFilePath, shortLogs);
 
                 }
             }
@@ -788,7 +810,7 @@ namespace StoryRecognition
             await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.GeneratedCastBlockFilePath, new List<string> { castBlock });
         }
 
-        public async Task WriteUniqueLogsToFiles(string logFilePath, List<string> uniqueLogs, List<string> uniqueLogsAfterFiltering,
+        public async Task WriteUniqueLogsToFiles(List<string> uniqueLogs, List<string> uniqueLogsAfterFiltering,
                                         Dictionary<string, int> counts, Dictionary<string, string> visibility)
         {
             // Write the unique logs (with counts) to a file for inspection
@@ -799,12 +821,40 @@ namespace StoryRecognition
             await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.PostFilteringLogsFilePath, temp);
         }
 
-        public async Task WriteFinalLogsToFiles(string logFilePath, List<string> finalLogs,
+        public async Task WriteFinalLogsToFiles(List<string> finalLogs,
                                 Dictionary<string, int> counts, Dictionary<string, string> visibility)
         {
 
             List<string> temp = GeneralUtils.FormatLogsWithCountsAndVisibility(finalLogs, counts, visibility);
             await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.FinalSiftedLogsFilePath, temp);
+        }
+
+        public async Task WriteFinalFullLogsToFiles(List<string> finalFullLogs, Dictionary<string, string> shortToFull,
+                        Dictionary<string, int> counts, Dictionary<string, string> visibility, string path)
+        {
+            Dictionary<string, int> fullLogCounts = new Dictionary<string, int>();
+            Dictionary<string, string> fullLogVisibility = new Dictionary<string, string>();
+
+            foreach (string finalLog in finalFullLogs)
+            {
+                string shortLog = shortToFull
+                    .FirstOrDefault(kvp => kvp.Value == finalLog).Key;
+
+                if (shortLog == null)
+                    continue;
+
+                if (counts.TryGetValue(shortLog, out int count))
+                    fullLogCounts[finalLog] = count;
+
+                if (visibility.TryGetValue(shortLog, out string vis))
+                    fullLogVisibility[finalLog] = vis;
+            }
+
+            List<string> temp = GeneralUtils.FormatLogsWithCountsAndVisibility(
+                finalFullLogs, fullLogCounts, fullLogVisibility);
+
+            await GeneralUtils.WriteAllLinesToFileAsync(
+                path, temp);
         }
 
         private async Task<Dictionary<string, string>> ReadSiftingParametersAsync(string filePath)
