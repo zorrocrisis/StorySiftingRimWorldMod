@@ -180,7 +180,7 @@ namespace StoryRecognition
 
                 CoroutineRunner.Instance.StartCoroutine(
                   pythonBridge.StartPythonCoroutine(
-                      GlobalUtils.SiftedFullLogsFilePath,
+                      GlobalUtils.FormattedEventLogsFilePath,
                       GeneralUtils.PythonMode.ReferenceSifting,
                       referenceFilePath: GlobalUtils.DialogueLogsFilePath,
                       targetReferenceCount: 3 // will be 6 logs
@@ -202,6 +202,28 @@ namespace StoryRecognition
                         SiftingChannelsUtils.SortOrder.OldestFirst
                 ));
 
+            }
+
+            // Preprocess and selection process only for dialogue logs
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.N)
+            {
+                Messages.Message(new Message("[IGN_P] N narrative...",
+                                        MessageTypeDefOf.NegativeHealthEvent));
+
+                // Generate dialogue from a final log selection
+                CoroutineRunner.Instance.StartCoroutine(
+                        pythonBridge.StartPythonCoroutine(GlobalUtils.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+            }
+
+            // Preprocess and selection process only for dialogue logs
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M)
+            {
+                Messages.Message(new Message("[IGN_P] M narrative from dialogue...",
+                                        MessageTypeDefOf.NegativeHealthEvent));
+
+                // Generate dialogue from a final log selection
+                CoroutineRunner.Instance.StartCoroutine(
+                        pythonBridge.StartPythonCoroutine(GlobalUtils.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
             }
 #endif
 
@@ -381,7 +403,7 @@ namespace StoryRecognition
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
-            GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\SimulatedDay2";
+            GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC";
 
 #else
             GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);

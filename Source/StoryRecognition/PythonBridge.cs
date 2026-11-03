@@ -78,7 +78,7 @@ namespace StoryRecognition
         /// Unity's coroutine system. Polls Task.IsCompleted once per frame.
         /// </summary>
         public IEnumerator StartPythonCoroutine(
-            string logFilePath,
+            string baseFilePath,
             PythonMode pythonMode = PythonMode.FullDemo,
             string generationMode = null,
             string referenceFilePath = null,
@@ -86,7 +86,7 @@ namespace StoryRecognition
         {
 
 
-            Task task = StartPythonAsync(logFilePath, pythonMode, generationMode, referenceFilePath, targetReferenceCount);
+            Task task = StartPythonAsync(baseFilePath, pythonMode, generationMode, referenceFilePath, targetReferenceCount);
 
             while (!task.IsCompleted)
                 yield return null;
@@ -100,7 +100,7 @@ namespace StoryRecognition
         /// and character-bio side files the Python demo expects), then launches the process.
         /// </summary>
         public async Task StartPythonAsync(
-            string logFilePath,
+            string baseFilePath,
             PythonMode pythonMode = PythonMode.FullDemo,
             string generationMode = null,
             string referenceFilePath = null,
@@ -114,14 +114,14 @@ namespace StoryRecognition
                 if (pythonMode == PythonMode.FullDemo)
                 {
                     // Get structured logs from raw log data
-                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
+                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(baseFilePath);
 
                     await RunPythonFullDemo(GlobalUtils.FormattedEventLogsFilePath, GlobalUtils.CharactersBiosFilePath);
                 }
                 else if (pythonMode == PythonMode.Preprocess)
                 {
                     // Get structured logs from raw log data
-                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
+                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(baseFilePath);
 
                     string preprocessJson = await RunPythonPreprocess(GlobalUtils.FormattedEventLogsFilePath);
 
@@ -149,7 +149,7 @@ namespace StoryRecognition
                 else if (pythonMode == PythonMode.PreprocessAndSelect)
                 {
                     // Get structured logs from raw log data
-                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(logFilePath);
+                    (List<LogEvent> logEvents, string completeLogFilePath) = await preprocessor.GetLogEventsAsync(baseFilePath);
 
                     // Load the current sifting parameters from the file, so we can pass them to the Python process.
                     Dictionary<string, string> siftingParameters =
@@ -224,7 +224,7 @@ namespace StoryRecognition
 
                     if (pythonMode == PythonMode.GenerateFromLogs)
                     {
-                        preprocessJson = await RunPythonGenerateFromLogs(GlobalUtils.SiftedShortLogsFilePath, generationMode, castBlockPath: castBlockPath);
+                        preprocessJson = await RunPythonGenerateFromLogs(baseFilePath, generationMode, castBlockPath: castBlockPath);
                     }
                     else if (pythonMode == PythonMode.GenerateFromNarrative)
                     {
@@ -280,7 +280,7 @@ namespace StoryRecognition
                         return;
                     }
 
-                    string preprocessJson = await RunPythonReferenceSifting(logFilePath, referenceFilePath: referenceFilePath, targetReferenceCount: targetReferenceCount);
+                    string preprocessJson = await RunPythonReferenceSifting(baseFilePath, referenceFilePath: referenceFilePath, targetReferenceCount: targetReferenceCount);
 
                     if (preprocessJson == null)
                     {
