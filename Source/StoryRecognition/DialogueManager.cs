@@ -18,6 +18,7 @@ namespace StoryRecognition
 {
     public class DialogueManager : GameComponent
     {
+        private const int delaySecondsResponse = 2; // Delay for the listener's generic response in seconds
         private readonly string[] genericUtterances;
         private readonly List<DialogueRecord> commonDialoguePool = new List<DialogueRecord>();
         private Dictionary<string, List<DialogueRecord>> uniqueDialogueLines = new Dictionary<string, List<DialogueRecord>>();
@@ -204,22 +205,14 @@ namespace StoryRecognition
 
         private void ShowDialogueAndReply(Pawn mainTalker, Pawn mainListener, DialogueRecord dialogueRecord)
         {
-            int durationTicks = 60 + dialogueRecord.EventSummary.Length * 10;
-
-            durationTicks = Mathf.Clamp(durationTicks, 60, 600); // Clamp duration between 1 and 10 seconds
-
             // Main speaker talks
-            ShowDialogue(mainTalker, dialogueRecord.EventSummary, durationTicks);
+            speechBubbleManager
+                   .ShowBubble(mainTalker, dialogueRecord.EventSummary, delayTicks: 0);
 
             // Generic response from main listener
             // This response lasts as long as the main speaker's line
-            ShowDialogue(mainListener, dialogueRecord.Reply, durationTicks);
-        }
-
-        private void ShowDialogue(Pawn pawn, string line, int durationTicks)
-        {
             speechBubbleManager
-                    .ShowBubble(pawn, line, durationTicks: durationTicks);
+                   .ShowBubble(mainListener, dialogueRecord.Reply, delayTicks: 60 * delaySecondsResponse);
         }
 
         private void LogDialogue(Pawn mainSpeaker, Pawn mainListener, DialogueRecord dialogueRecord)
