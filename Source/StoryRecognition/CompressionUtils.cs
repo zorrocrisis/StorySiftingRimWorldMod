@@ -1,11 +1,8 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
@@ -109,31 +106,6 @@ namespace StoryRecognition
         /// <summary>
         /// Computes NCD between two strings using Deflate-compressed sizes:
         /// (size(A+B) - min(size(A), size(B))) / max(size(A), size(B)).
-        /// Lower values indicate more similar/redundant text.
-        /// </summary>
-        private static double NCDText(
-            string A,
-            string B,
-            bool switched = false)
-        {
-
-            //int aSize = CompressGzip(A, CompressionLevel.Optimal);
-            int aSize = CompressDeflate(A, CompressionLevel.Optimal);
-            //int bSize = CompressGzip(B, CompressionLevel.Optimal);
-            int bSize = CompressDeflate(B, CompressionLevel.Optimal);
-
-
-            int abSize = switched
-                ? CompressDeflate(B + A, CompressionLevel.Optimal)
-                : CompressDeflate(A + B, CompressionLevel.Optimal);
-
-            return (abSize - Math.Min(aSize, bSize))
-                   / (double)Math.Max(aSize, bSize);
-        }
-
-        /// <summary>
-        /// Computes NCD between two strings using Deflate-compressed sizes:
-        /// (size(A+B) - min(size(A), size(B))) / max(size(A), size(B)).
         /// Lower values indicate more similar/redundant text. Is faster version
         /// since it doesn't recalculate compression sizes every time.
         /// </summary>
@@ -150,28 +122,7 @@ namespace StoryRecognition
         }
 
 
-        /// <summary>Compressed byte size of text using GZip. Currently unused in favor of Deflate — see CompressDeflate.</summary>
-        private static int CompressGzip(string text, CompressionLevel compressionLevel = CompressionLevel.Optimal)
-        {
-            // In Python:
-            // CompressionLevel.Optimal ≈ level 9
-            // CompressionLevel.Fastest ≈ level 1
-
-            byte[] inputBytes = Encoding.UTF8.GetBytes(text);
-
-            using (var output = new MemoryStream())
-            {
-                using (var gzip = new GZipStream(output, compressionLevel, leaveOpen: true))
-                {
-                    gzip.Write(inputBytes, 0, inputBytes.Length);
-                }
-
-                // Equivalent to bio.getbuffer().nbytes
-                return (int)output.Length;
-            }
-        }
-
-        /// <summary>Compressed byte size of text using raw Deflate (no gzip header overhead) — used by NCDText.</summary>
+        /// <summary>Compressed byte size of text using raw Deflate (no gzip header overhead) — used by NCDText_faster.</summary>
         private static int CompressDeflate(string text, CompressionLevel compressionLevel = CompressionLevel.Optimal)
         {
             // Convert the input text to bytes

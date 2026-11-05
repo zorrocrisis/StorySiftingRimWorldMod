@@ -23,21 +23,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using Verse;
 using Verse.AI;
-using static System.Net.Mime.MediaTypeNames;
-using static System.Net.WebRequestMethods;
 
 namespace StoryRecognition
 {
     public class MainEventLogGatherer : ModBase
     {
-        // Variables to write logs to file
-        static string logFilePath;
  
         // Auxiliary variables (health effects log)
         static bool IsMapLoaded = false;
@@ -136,7 +129,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
+                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
             }
             // Runs the dendrogram explorer (Python) for demo purposes
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.End)
@@ -145,7 +138,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(logFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
+                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
             }
 #endif
 #if ENABLE_DEMO_TESTING
@@ -156,7 +149,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(GlobalUtils.LogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
 
 
             }
@@ -166,10 +159,8 @@ namespace StoryRecognition
                 Messages.Message(new Message("[IGN_P] F10 pressed, selecting and preprocessing dialogue only...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
-                string dialogueLogFilePath = GlobalUtils.DialogueLogsFilePath;
-
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(dialogueLogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(GlobalUtils.DialogueLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
             }
 
             // Preprocess and selection process only for dialogue logs
@@ -257,7 +248,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(logFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
 
             }
 
@@ -567,7 +558,7 @@ namespace StoryRecognition
         [HarmonyPatch(typeof(PlayLog), nameof(PlayLog.Add))]
         public static class PlayLog_Post_Add_Patch
         {
-            static void Postfix(LogEntry entry, PlayLog __instance)
+            static void Postfix(LogEntry entry)
             {
                 if (entry != null)
                 {
@@ -606,7 +597,7 @@ namespace StoryRecognition
         [HarmonyPatch(typeof(Archive), nameof(Archive.Add))]
         public static class Archive_Post_Add_Patch
         {
-            static void Postfix(IArchivable archivable, Archive __instance)
+            static void Postfix(IArchivable archivable)
             {
                 if (archivable != null)
                 {
@@ -694,8 +685,8 @@ namespace StoryRecognition
                     }
 
                     int timestamp = Find.TickManager.TicksAbs - lastHediff.ageTicks;
-                    string pawnName = "NO_NAME";
-                    string actorName = "NO_NAME";
+                    string pawnName;
+                    string actorName;
 
                     // If it's a character
                     if (affectedPawn.Name != null)
@@ -709,7 +700,7 @@ namespace StoryRecognition
                         pawnName = $"A(n) {affectedPawn.Label}";
                     }
 
-                    string info = "";
+                    string info;
 
                     // God knows why but downed/dead pawns don't have parts...
                     if (lastHediff.Part == null)
@@ -746,8 +737,8 @@ namespace StoryRecognition
                 {
                     int timestamp = Find.TickManager.TicksAbs;
                     IntVec3 location = affectedPawn.Position;
-                    string pawnName = "NO_NAME";
-                    string actorName = "NO_NAME";
+                    string pawnName;
+                    string actorName;
 
                     // If it's a character
                     if (affectedPawn.Name != null)
@@ -790,8 +781,8 @@ namespace StoryRecognition
                 int timestamp = Find.TickManager.TicksAbs;
 
                 Pawn affectedPawn = __instance.curDriver.pawn;
-                string pawnName = "NO_NAME";
-                string actorID = "NO_NAME";
+                string pawnName;
+                string actorID;
 
                 // If it's a character
                 if (affectedPawn.Name != null)

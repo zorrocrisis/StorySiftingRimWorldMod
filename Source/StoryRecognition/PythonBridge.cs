@@ -7,8 +7,6 @@
 using UnityEditor;
 #endif
 
-using HarmonyLib;
-using RimWorld;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -16,11 +14,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
-using Verse.Noise;
 using static StoryRecognition.GeneralUtils;
 
 
@@ -43,11 +39,9 @@ namespace StoryRecognition
 
 #if USING_CAST_BLOCK
         private string currentCastBlock;
-        private string castBlockPath;
 #endif
 
 
-        private string _lastPreprocessJson;
 
         private Process pythonProcess;
 
@@ -131,9 +125,6 @@ namespace StoryRecognition
                         return;
                     }
 
-                    // Keep it around if we need to re-inspect it later without re-running the process.
-                    _lastPreprocessJson = preprocessJson;
-
                     List<string> uniqueLogs = PreprocessJsonParser.ExtractUniqueLogs(preprocessJson);
                     Dictionary<string, int> counts = PreprocessJsonParser.ExtractCounts(preprocessJson);
                     Dictionary<string, string> visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson);
@@ -169,9 +160,6 @@ namespace StoryRecognition
                         Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
                         return;
                     }
-
-                    // Keep it around if we need to re-inspect it later without re-running the process.
-                    _lastPreprocessJson = preprocessJson;
 
                     List<string> uniqueLogs = PreprocessJsonParser.ExtractUniqueLogs(preprocessJson);
                     Dictionary<string, int> counts = PreprocessJsonParser.ExtractCounts(preprocessJson);
@@ -224,11 +212,11 @@ namespace StoryRecognition
 
                     if (pythonMode == PythonMode.GenerateFromLogs)
                     {
-                        preprocessJson = await RunPythonGenerateFromLogs(baseFilePath, generationMode, castBlockPath: castBlockPath);
+                        preprocessJson = await RunPythonGenerateFromLogs(baseFilePath, generationMode, castBlockPath: GlobalUtils.GeneratedCastBlockFilePath);
                     }
                     else if (pythonMode == PythonMode.GenerateFromNarrative)
                     {
-                        preprocessJson = await RunPythonGenerateFromNarrative(GlobalUtils.GeneratedNarrativeFilePath, generationMode, castBlockPath: castBlockPath);
+                        preprocessJson = await RunPythonGenerateFromNarrative(GlobalUtils.GeneratedNarrativeFilePath, generationMode, castBlockPath: GlobalUtils.GeneratedCastBlockFilePath);
                     }
 
                     if (preprocessJson == null)
@@ -250,9 +238,6 @@ namespace StoryRecognition
                         Log.Message($"[IGN_P] Generated story ({story.Length} chars).");
                     }
 
-
-                    // Keep it around if we need to re-inspect it later without re-running the process.
-                    _lastPreprocessJson = preprocessJson;
 
                     if (generationMode == "dialogue")
                     {
@@ -287,9 +272,6 @@ namespace StoryRecognition
                         Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
                         return;
                     }
-
-                    // Keep it around if we need to re-inspect it later without re-running the process.
-                    _lastPreprocessJson = preprocessJson;
 
                     List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
 

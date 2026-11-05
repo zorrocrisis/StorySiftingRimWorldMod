@@ -1,11 +1,4 @@
-﻿using RimWorld;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityEngine;
+﻿using UnityEngine;
 using Verse;
 
 namespace StoryRecognition
@@ -33,9 +26,6 @@ namespace StoryRecognition
     public static class DialogueHelper
     {
 
-        // How far from the center the pair can be.
-        const float focusRadius = 450f;
-
         // Percentage of the screen which forms a rectangle.
         // If the pair's midpoint is within this rectangle, they are considered to be in focus.
         const float focusMin = 0.25f;
@@ -62,10 +52,10 @@ namespace StoryRecognition
             );
 
             // Central 50% of the screen.
-            float minX = Screen.width * 0.25f;
-            float maxX = Screen.width * 0.75f;
-            float minY = Screen.height * 0.25f;
-            float maxY = Screen.height * 0.75f;
+            float minX = Screen.width * focusMin;
+            float maxX = Screen.width * focusMax;
+            float minY = Screen.height * focusMin;
+            float maxY = Screen.height * focusMax;
 
             return pairCenter.x >= minX &&
                    pairCenter.x <= maxX &&

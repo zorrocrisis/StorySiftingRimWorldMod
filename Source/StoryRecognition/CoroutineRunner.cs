@@ -1,14 +1,4 @@
-﻿using RimWorld;
-using StoryRecognition;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Runtime.Serialization;
-using System.Text;
-using System.Text.RegularExpressions;
-using UnityEngine;
-using Verse;
-using static RimWorld.ColonistBar;
+﻿using UnityEngine;
 
 namespace StoryRecognition
 {
