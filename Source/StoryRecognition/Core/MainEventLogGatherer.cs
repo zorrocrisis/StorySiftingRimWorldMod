@@ -1,31 +1,20 @@
 ﻿
-// ENABLE LOGS HERE
-#define ENABLE_BATTLE_LOGS
-#define ENABLE_SOCIAL_LOGS
-#define ENABLE_ARCHIVE_LOGS
-#define ENABLE_HEALTH_LOGS
-#define ENABLE_JOB_LOGS
-
+// Event log toggles live in LogConfig.cs
 #define ENABLE_VISIBILITY_TAGS
 
 // ENABLE DEMO HERE
-//#define ENABLE_DEMO
+// #define ENABLE_DEMO
 #define ENABLE_DEMO_TESTING
 #define ENABLE_SUPPORT
 #define ENABLE_SIFTING_CHANNELS_TESTING
 
 
-using HarmonyLib;
 using HugsLib;
-using HugsLib.Utils;
 using RimWorld;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 using Verse;
-using Verse.AI;
 
 namespace StoryRecognition
 {
@@ -33,14 +22,7 @@ namespace StoryRecognition
     {
  
         // Auxiliary variables (health effects log)
-        static bool IsMapLoaded = false;
-
-        // Auxiliary variables (combat log)
-        static int battleStartTimestamp;
-        static IntVec3 battlePosition;
-        static Battle battleRef;
-        static bool timerStarted;
-        static int lastBattleEntryTimestamp;
+        internal static bool IsMapLoaded = false;
 
 
         // #2 Pilot Study auxiliary variables
@@ -86,10 +68,9 @@ namespace StoryRecognition
                 }
             }
 
-#if ENABLE_BATTLE_LOGS
             // Needed to define name for battle after it has finished
-            CheckBattleEnd();
-#endif
+            if (LogConfig.EnableBattleLogs)
+                BattleTracker.CheckBattleEnd();
 
 #if ENABLE_SUPPORT
             //if (currentTick % DialogueCheckIntervalTicks == 0)
@@ -129,16 +110,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
-            }
-            // Runs the dendrogram explorer (Python) for demo purposes
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.End)
-            {
-                Messages.Message(new Message("[IGN_P] F7 pressed, 'Blood in the Potato Rows'...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, logFolder, GeneralUtils.PythonMode.FullDemo));
+                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, GeneralUtils.PythonMode.FullDemo));
             }
 #endif
 #if ENABLE_DEMO_TESTING
@@ -325,7 +297,7 @@ namespace StoryRecognition
         /// the full load ID if the expected format isn't present, so a log entry is
         /// still produced (with a slightly odd-looking ID) instead of being lost.
         /// </remarks>
-        private static string ExtractLoadIdSuffix(string uniqueLoadID)
+        internal static string ExtractLoadIdSuffix(string uniqueLoadID)
         {
             if (string.IsNullOrEmpty(uniqueLoadID))
                 return "UNKNOWN";
@@ -341,41 +313,7 @@ namespace StoryRecognition
             return parts[1];
         }
 
-#if ENABLE_DEMO
-        /// <summary>
-        /// Prevents the player from speeding up time beyond Normal — used to keep event
-        /// pacing consistent for story capture.
-        /// </summary>
-        [HarmonyPatch(typeof(TickManager), nameof(TickManager.CurTimeSpeed), MethodType.Setter)]
-        public static class TickManager_CurTimeSpeed_Cap_Patch
-        {
-            static void Postfix(TickManager __instance)
-            {
-                if (__instance.CurTimeSpeed > TimeSpeed.Normal)
-                {
-                    __instance.CurTimeSpeed = TimeSpeed.Normal;
-                }
-            }
-        }
-#endif
 
-        /// <summary>
-        /// Clean-up
-        /// </summary>
-        #region
-        [HarmonyPatch(typeof(GenScene), nameof(GenScene.GoToMainMenu))]
-        public static class GenScene_Post_GoToMainMenu_Patch
-        {
-            static void Postfix()
-            {
-                // Map has been unloaded <-> went back to main menu
-                if(IsMapLoaded == true)
-                {
-                    IsMapLoaded = false;
-                }
-            }
-        }
-        #endregion
 
         /// <summary>
         /// Initialization
@@ -390,14 +328,14 @@ namespace StoryRecognition
             string date = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
 
 #if ENABLE_DEMO
-                GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
+                GlobalUtils.LoggingFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
             GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC_OLD";
 
 #else
-            GlobalUtils.LogFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
+            GlobalUtils.LoggingFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
 #endif
 
 #endif
@@ -469,350 +407,6 @@ namespace StoryRecognition
         }
         #endregion
 
-#if ENABLE_BATTLE_LOGS
-        /// <summary>
-        /// Battle Logs
-        /// </summary>
-        #region
 
-        /// <summary>
-        /// Once a battle has been quiet for 5000 ticks, finalizes it: writes a single
-        /// summary "Battle" log entry using RimWorld's generated battle name, and resets
-        /// the battle-tracking state for the next one.
-        /// </summary>
-        private void CheckBattleEnd()
-        {
-            if (timerStarted)
-            {
-                // Check if battle has ended (5000 ticks after last battle entry -> defined by code)
-                if (Find.TickManager.TicksAbs - lastBattleEntryTimestamp > 5000)
-                {
-                    timerStarted = false;
-
-                    // Initial participating things
-                    IEnumerable<Thing> participatingThings = battleRef.Entries[0].GetConcerns();
-                    List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
-
-                    // Give name to battle 
-                    string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_Battle: {battleRef.GetName()}";
-                    LogTagProcessingAndStoring(battleInfo, IsOnScreen(battlePosition));
-
-                   // Reset auxiliary variables
-                    lastBattleEntryTimestamp = 0;
-                    battleRef = null;
-                    battleStartTimestamp = 0;
-                    battlePosition = IntVec3.Zero;
-                }
-
-            }
-        }
-
-        // Register battle entries
-        [HarmonyPatch(typeof(Battle), nameof(Battle.Add))]
-        public static class Battle_Post_Add_Patch
-        {
-            static void Postfix(LogEntry entry, Battle __instance)
-            {
-                if (__instance.Entries.Count == 1)
-                {
-                    timerStarted = true;
-
-                    battleStartTimestamp = entry.Timestamp - 1; // timestamp is first entry less one tick
-                    battlePosition = entry.GetConcerns().First<Thing>().Position;
-                    battleRef = __instance;
-                }
-
-                // Everytime we add a new entry, we update this time
-                lastBattleEntryTimestamp = entry.Timestamp;
-
-                // Fetch things (pawns) which are involved in the battle log entry
-                IEnumerable<Thing> participatingThings = entry.GetConcerns();
-                List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
-
-                if (participatingThings.Count() != 0)
-                {
-                    IntVec3 battleLogEntryPosition = participatingThings.First<Thing>().Position;
-
-                    // The first line does not log without a participating pawn
-                    string info = $"CL_Timestamp_{entry.Timestamp}_Location_{battleLogEntryPosition}_ID_b{entry.LogID}_Actors_{participatingThingsIDsList.Join()}_FullInfo_{entry.ToGameStringFromPOV(participatingThings.First() as Pawn)}";
-                    LogTagProcessingAndStoring(info, IsOnScreen(battleLogEntryPosition));
-
-                }
-                else
-                {
-                    Log.Warning("[IGN_P] SOMETHING WENT WRONG! ANIMAL SOLO LOG MOST LIKELY");
-                }
-            }
-        }
-
-        #endregion
-#endif
-
-#if ENABLE_SOCIAL_LOGS
-        /// <summary>
-        /// Social Logs
-        /// </summary>
-        #region
-
-        // Register social logs
-        [HarmonyPatch(typeof(PlayLog), nameof(PlayLog.Add))]
-        public static class PlayLog_Post_Add_Patch
-        {
-            static void Postfix(LogEntry entry)
-            {
-                if (entry != null)
-                {
-                    string briefInteractionString = entry.ToString();
-
-                    // Fetch things (pawns) which are involved in the social log entry
-                    IEnumerable<Thing> participatingThings = entry.GetConcerns();
-                    List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
-
-
-                    if (participatingThings.Count() != 0)
-                    {
-                        IntVec3 location = participatingThings.First<Thing>().Position;
-                        
-
-                        string info = $"SL_Timestamp_{entry.Timestamp}_Location_{location}_ID_S{entry.LogID}_Actors_{participatingThingsIDsList.Join()}_FullInfo_{entry.ToGameStringFromPOV(participatingThings.First() as Pawn)}";
-                        LogTagProcessingAndStoring(info, IsOnScreen(location));
-                    }
-                    else
-                    {
-                        Log.Warning("[IGN_P] SOMETHING WENT WRONG! SOCIAL LOG");
-                    }
-                }
-            }
-        }
-        #endregion
-#endif
-
-#if ENABLE_ARCHIVE_LOGS
-        /// <summary>
-        /// Archives/Letter Logs
-        /// </summary>
-        #region
-
-        // Register archives/letters (events)
-        [HarmonyPatch(typeof(Archive), nameof(Archive.Add))]
-        public static class Archive_Post_Add_Patch
-        {
-            static void Postfix(IArchivable archivable)
-            {
-                if (archivable != null)
-                {
-                    // So we don't create an endless loop of retelling
-                    if(archivable.ArchivedLabel.Contains("Latest Story") ||
-                            archivable.ArchivedTooltip.Contains("@"))
-                    {
-                        return;
-                    }
-
-                    int timestamp = Find.TickManager.TicksAbs - Find.TickManager.TicksGame + archivable.CreatedTicksGame;
-                    IntVec3 location = new IntVec3(0, 0, 0);
-                    List<Thing> participatingThings = new List<Thing>();
-                    List<string> participatingThingsIDsList = new List<string>();
-
-
-                    if (archivable.LookTargets != null && archivable.LookTargets.PrimaryTarget.Cell != null)
-                    {
-                        location = archivable.LookTargets.PrimaryTarget.Cell;
-
-                        // Try to get participating things
-                        participatingThings = archivable.LookTargets.targets
-                                                            .Select(item => item.Thing)
-                                                            .Where(item => item != null)
-                                                            .ToList();
-                    }
-
-                    // If the event does not have participants, mention this in the log
-                    if(participatingThings.Count == 0)
-                    {
-                        participatingThingsIDsList.Add("NoSpecifiedActor");
-                    }
-                    else
-                    {
-                        participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
-
-                    }
-
-                    string info = $"ARC_Timestamp_{timestamp}_Location_{location}_ID_L{ExtractLoadIdSuffix(archivable.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_{archivable.ArchivedTooltip}";
-                    LogTagProcessingAndStoring(info, IsOnScreen(location));
-
-                }
-            }
-        }
-        #endregion
-#endif
-
-#if ENABLE_HEALTH_LOGS
-        /// <summary>
-        /// Health Logs
-        /// </summary>
-        #region
-
-
-        // Register health logs (adding health effects)
-        [HarmonyPatch(typeof(HediffSet), nameof(HediffSet.AddDirect))]
-        public static class HediffSet_Post_AddHediff_Patch
-        {
-            static void Postfix(HediffSet __instance)
-            {
-
-                if (IsMapLoaded == false)
-                {
-                    return;
-                }
-
-                // BUGFIX: .Last<Hediff>() throws InvalidOperationException on an
-                // empty sequence.
-                if (__instance.hediffs == null || __instance.hediffs.Count == 0)
-                {
-                    return;
-                }
-
-                Pawn affectedPawn = __instance.pawn;
-                Hediff lastHediff = __instance.hediffs.Last<Hediff>();
-
-                if (lastHediff != null && affectedPawn != null)
-                {
-                    IntVec3 location = affectedPawn.Position;
-
-                    // Invalid, world has not loaded properly yet
-                    if (location == new IntVec3(-1000, -1000, -1000))
-                    {
-                        return;
-                    }
-
-                    int timestamp = Find.TickManager.TicksAbs - lastHediff.ageTicks;
-                    string pawnName;
-                    string actorName;
-
-                    // If it's a character
-                    if (affectedPawn.Name != null)
-                    {
-                        pawnName = affectedPawn.Name.ToStringShort;
-                        actorName = pawnName;
-                    }
-                    else
-                    {
-                        actorName = affectedPawn.ThingID.Replace("_", "");
-                        pawnName = $"A(n) {affectedPawn.Label}";
-                    }
-
-                    string info;
-
-                    // God knows why but downed/dead pawns don't have parts...
-                    if (lastHediff.Part == null)
-                    {
-                        info = $"HP_Timestamp_{timestamp}_Location_{location}_ID_H{lastHediff.loadID}_Actors_{actorName}_FullInfo_{pawnName} was afflicted with (a) {lastHediff.Label}";
-                    }
-                    else
-                    {
-                        info = $"HP_Timestamp_{timestamp}_Location_{location}_ID_H{lastHediff.loadID}_Actors_{actorName}_FullInfo_{pawnName} was afflicted with (a) {lastHediff.Label} ({lastHediff.Part.Label})";
-                    }
-
-                    LogTagProcessingAndStoring(info, IsOnScreen(location));
-
-                }
-
-            }
-
-        }
-
-        // Register health logs (removing health effects)
-        [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.RemoveHediff))]
-        public static class Pawn_HealthTracker_Post_RemoveHediff_Patch
-        {
-            static void Postfix(Hediff hediff)
-            {
-                if (IsMapLoaded == false || hediff == null || hediff.Part == null)
-                {
-                    return;
-                }
-
-                Pawn affectedPawn = hediff.pawn;
-
-                if (hediff != null && affectedPawn != null)
-                {
-                    int timestamp = Find.TickManager.TicksAbs;
-                    IntVec3 location = affectedPawn.Position;
-                    string pawnName;
-                    string actorName;
-
-                    // If it's a character
-                    if (affectedPawn.Name != null)
-                    {
-                        pawnName = affectedPawn.Name.ToStringShort;
-                        actorName = pawnName;
-                    }
-                    else
-                    {
-                        actorName = affectedPawn.ThingID.Replace("_", "");
-                        pawnName = $"A(n) {affectedPawn.Label}";
-                    }
-
-
-                    // The first line does not log without a participating pawn
-                    string info = $"HP_Timestamp_{timestamp}_Location_{location}_ID_H{hediff.loadID}_Actors_{actorName}_FullInfo_{pawnName} healed from (a) {hediff.Label} ({hediff.Part.Label})";
-                    LogTagProcessingAndStoring(info, IsOnScreen(location));
-
-
-                }
-
-            }
-
-        }
-        #endregion
-#endif
-
-#if ENABLE_JOB_LOGS
-        /// <summary>
-        /// Job Logs
-        /// </summary>
-        #region
-
-        // Register job logs
-        [HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob))]
-        public static class Pawn_JobTracker_Post_EndCurrentJob_Patch
-        {
-            static void Prefix(Pawn_JobTracker __instance)
-            {
-                int timestamp = Find.TickManager.TicksAbs;
-
-                Pawn affectedPawn = __instance.curDriver.pawn;
-                string pawnName;
-                string actorID;
-
-                // If it's a character
-                if (affectedPawn.Name != null)
-                {
-                    pawnName = affectedPawn.Name.ToStringShort;
-                    actorID = affectedPawn.ThingID.Replace("_", "");
-                }
-                else
-                {
-                    actorID = affectedPawn.ThingID.Replace("_", "");
-                    pawnName = $"A(n) {affectedPawn.Label}";           
-                }
-
-                // Verification to ensure we don't get the "LabelNoCount on Corpse while Bugged" bug
-                try
-                {
-                    string report = __instance.curJob.GetReport(affectedPawn);
-                    string info = $"JOB_Timestamp_{timestamp}_Location_{affectedPawn.Position}_ID_J{ExtractLoadIdSuffix(__instance.curJob.GetUniqueLoadID())}_Actors_{actorID}_FullInfo_{pawnName} {report}";
-                    LogTagProcessingAndStoring(info, IsOnScreen(affectedPawn.Position));
-                }
-                catch (Exception ex)
-                {
-                    Log.Message(ex);
-                    return;
-                }
-
-            }
-
-        }
-        #endregion
-#endif
     }
 }

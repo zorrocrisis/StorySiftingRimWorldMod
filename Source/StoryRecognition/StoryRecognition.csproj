@@ -81,18 +81,25 @@
     <Compile Include="Core\CoroutineRunner.cs" />
     <Compile Include="Core\GeneralUtils.cs" />
     <Compile Include="Core\GlobalUtils.cs" />
+    <Compile Include="Core\LogConfig.cs" />
     <Compile Include="Core\MainEventLogGatherer.cs" />
     <Compile Include="Dialogue\DialogueManager.cs" />
     <Compile Include="Dialogue\DialogueUtils.cs" />
     <Compile Include="Dialogue\SpeechBubbleManager.cs" />
     <Compile Include="Events\ColonistsInfoUtils.cs" />
+    <Compile Include="Events\GameInfoPreprocessingAsync.cs" />
     <Compile Include="Events\LogEvent.cs" />
     <Compile Include="Events\LogEventComparer.cs" />
     <Compile Include="Generation\CastBuilder.cs" />
     <Compile Include="Generation\PreprocessJsonParser.cs" />
     <Compile Include="Generation\PythonBridge.cs" />
+    <Compile Include="Patches\ArchiveLogPatches.cs" />
+    <Compile Include="Patches\BattleLogPatches.cs" />
+    <Compile Include="Patches\GameStatePatches.cs" />
+    <Compile Include="Patches\HealthLogPatches.cs" />
+    <Compile Include="Patches\JobLogPatches.cs" />
+    <Compile Include="Patches\SocialLogPatches.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Events\GameInfoPreprocessingAsync.cs" />
     <Compile Include="Sifting\SiftingChannelsUtils.cs" />
   </ItemGroup>
   <ItemGroup>
