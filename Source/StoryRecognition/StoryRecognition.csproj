@@ -84,11 +84,11 @@
     <Compile Include="DialogueUtils.cs" />
     <Compile Include="GlobalUtils.cs" />
     <Compile Include="HierarchicalClusteringUtils.cs" />
-    <Compile Include="CompressionUtils .cs" />
+    <Compile Include="CompressionUtils.cs" />
     <Compile Include="ClustersUtil.cs" />
     <Compile Include="GameInfoPreprocessingAsync.cs" />
     <Compile Include="GeneralUtils.cs" />
-    <Compile Include="LLMUtils.cs" />
+    <Compile Include="CoroutineRunner.cs" />
     <Compile Include="LogEvent.cs" />
     <Compile Include="LogEventComparer.cs" />
     <Compile Include="MainEventLogGatherer.cs" />
