@@ -92,7 +92,7 @@
     <Compile Include="Generation\PreprocessJsonParser.cs" />
     <Compile Include="Generation\PythonBridge.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Sifting\GameInfoPreprocessingAsync.cs" />
+    <Compile Include="Events\GameInfoPreprocessingAsync.cs" />
     <Compile Include="Sifting\SiftingChannelsUtils.cs" />
   </ItemGroup>
   <ItemGroup>
