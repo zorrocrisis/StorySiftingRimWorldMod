@@ -207,44 +207,6 @@ namespace StoryRecognition
             return uniqueEvents.Values.ToList();
         }
 
-
-        public async Task<List<LogEvent>> LoadUniqueLogsByThresholdAsync(List<LogEvent> logEvents, float NCDThreshold = 0.5f)
-        {
-            return await Task.Run(() => LoadUniqueLogsByThresholdPrivate(logEvents, NCDThreshold));
-        }
-
-        public async Task<List<LogEvent>> LoadUniqueLogsByThresholdPrivate(List<LogEvent> logEvents, float NCDThreshold)
-        {
-
-            List<LogEvent> uniqueLogs = new List<LogEvent>();
-
-            (int[,] binaryMatrix, double[,] distMatrix) = await Task.Run(() => CompressionUtils.ComputeNCDDistanceMatrixThresholdAsync(logEvents, NCDThreshold));
-
-
-            for (int i = 0; i < logEvents.Count; i++)
-            {
-                string logText = logEvents[i].Description;
-                bool foundGroup = false;
-
-                for (int j = 0; j < uniqueLogs.Count; j++)
-                {
-                    // Equivalent to: distances[i, j] == 0 in Python
-                    if (binaryMatrix[i, j] == 0)
-                    {
-                        foundGroup = true;
-                        break;
-                    }
-                }
-
-                if (!foundGroup)
-                {
-                    uniqueLogs.Add(logEvents[i]);
-                }
-            }
-
-            return uniqueLogs;
-        }
-
     }
 
 }
