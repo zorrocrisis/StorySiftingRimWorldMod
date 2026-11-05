@@ -20,7 +20,7 @@ namespace StoryRecognition
 
         public DialogueManager(Game game)
         {
-            genericUtterances = File.ReadAllLines(GlobalUtils.UtterancesFilePath);
+            genericUtterances = File.ReadAllLines(ModPaths.UtterancesFilePath);
         }
 
 
@@ -215,7 +215,7 @@ namespace StoryRecognition
             string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
 
 #if SEPARATE_DIALOGUE_SIFT
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: GlobalUtils.DialogueLogsFilePath);
+            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: ModPaths.DialogueLogsFilePath);
 #else 
             Log.Message(info);
             MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));

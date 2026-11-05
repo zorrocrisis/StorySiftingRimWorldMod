@@ -80,7 +80,7 @@
   <ItemGroup>
     <Compile Include="Core\CoroutineRunner.cs" />
     <Compile Include="Core\GeneralUtils.cs" />
-    <Compile Include="Core\GlobalUtils.cs" />
+    <Compile Include="Core\ModPaths.cs" />
     <Compile Include="Core\LogConfig.cs" />
     <Compile Include="Core\MainEventLogGatherer.cs" />
     <Compile Include="Dialogue\DialogueManager.cs" />

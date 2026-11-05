@@ -37,19 +37,19 @@ namespace StoryRecognition
             Log.Warning("[IGN_P] GetLogEventsAsync");
 
             // Create directories for formatted output files
-            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.FormattedEventLogsFilePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.FormattedEventLogsFilePath));
 
             // Format the input lines and write them to output file path
             List<string> inputLines = await GeneralUtils.ReadFileAsync(filePath);
             List<string> formattedLines = await Task.Run(() => FormatLines(inputLines));
-            await GeneralUtils.WriteAllLinesToFileAsync(GlobalUtils.FormattedEventLogsFilePath, formattedLines);
+            await GeneralUtils.WriteAllLinesToFileAsync(ModPaths.FormattedEventLogsFilePath, formattedLines);
 
             // Get the log events as class instances
             List<LogEvent> logEvents = await Task.Run(() => BuildEvents(formattedLines));
 
             Log.Warning("[IGN_P] Finished processing log events.");
 
-            return (logEvents, GlobalUtils.FormattedEventLogsFilePath);
+            return (logEvents, ModPaths.FormattedEventLogsFilePath);
         }
 
         private List<string> FormatLines(List<string> inputLines)

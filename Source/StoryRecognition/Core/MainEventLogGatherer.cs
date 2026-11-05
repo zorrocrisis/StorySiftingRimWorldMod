@@ -110,7 +110,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, GeneralUtils.PythonMode.FullDemo));
+                    pythonBridge.StartPythonCoroutine(ModPaths.LogFilePath, GeneralUtils.PythonMode.FullDemo));
             }
 #endif
 #if ENABLE_DEMO_TESTING
@@ -121,7 +121,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(ModPaths.LogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
 
 
             }
@@ -132,7 +132,7 @@ namespace StoryRecognition
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(GlobalUtils.DialogueLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+                    pythonBridge.StartPythonCoroutine(ModPaths.DialogueLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
             }
 
             // Preprocess and selection process only for dialogue logs
@@ -143,9 +143,9 @@ namespace StoryRecognition
 
                 CoroutineRunner.Instance.StartCoroutine(
                   pythonBridge.StartPythonCoroutine(
-                      GlobalUtils.FormattedEventLogsFilePath,
+                      ModPaths.FormattedEventLogsFilePath,
                       GeneralUtils.PythonMode.ReferenceSifting,
-                      referenceFilePath: GlobalUtils.DialogueLogsFilePath,
+                      referenceFilePath: ModPaths.DialogueLogsFilePath,
                       targetReferenceCount: 3 // will be 6 logs
                   ));
 
@@ -159,9 +159,9 @@ namespace StoryRecognition
 
                 CoroutineRunner.Instance.StartCoroutine(
                     SiftingChannelsUtils.SiftLogsCoroutine(
-                        GlobalUtils.ReferenceSiftingFullLogsFilePath,
-                        GlobalUtils.SiftedFullLogsFilePath,
-                        GlobalUtils.SiftingChannelsShortLogsFilePath,
+                        ModPaths.ReferenceSiftingFullLogsFilePath,
+                        ModPaths.SiftedFullLogsFilePath,
+                        ModPaths.SiftingChannelsShortLogsFilePath,
                         SiftingChannelsUtils.SortOrder.OldestFirst
                 ));
 
@@ -175,7 +175,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(GlobalUtils.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+                        pythonBridge.StartPythonCoroutine(ModPaths.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
             }
 
             // Preprocess and selection process only for dialogue logs
@@ -186,7 +186,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(GlobalUtils.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(ModPaths.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
             }
 #endif
 
@@ -199,7 +199,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(GlobalUtils.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+                        pythonBridge.StartPythonCoroutine(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
 
             }
 
@@ -210,7 +210,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(GlobalUtils.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
             }
 
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.P)
@@ -220,7 +220,7 @@ namespace StoryRecognition
 
                 // Generate dialogue from a final log selection
                 CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(GlobalUtils.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+                        pythonBridge.StartPythonCoroutine(ModPaths.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
 
             }
 
@@ -233,7 +233,7 @@ namespace StoryRecognition
                 // Parse the dialogue lines into the in-memory cache once, right after
                 // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
                 // proximity trigger, etc.) then just reads from memory, no per-call file I/O.
-                dialogueManager.LoadDialogueFromFile(Path.Combine(GlobalUtils.LoggingFolder, "dialogue_file.txt"));
+                dialogueManager.LoadDialogueFromFile(ModPaths.GeneratedDialogueFilePath);
 
             }
 
@@ -328,29 +328,29 @@ namespace StoryRecognition
             string date = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
 
 #if ENABLE_DEMO
-                GlobalUtils.LoggingFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date);
+                ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date));
 #else
 
 #if ENABLE_SIFTING_CHANNELS_TESTING
-            GlobalUtils.LoggingFolder = "C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC_OLD";
+            //ModPaths.SetLoggingFolder("C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC_OLD");
+            ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date));
+
 
 #else
-            GlobalUtils.LoggingFolder = Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date);
+            ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date));
 #endif
 
 #endif
-
-            GlobalUtils.RefreshLogFolderPath(GlobalUtils.LoggingFolder);
 
             // Create a directory for the event logs
-            Directory.CreateDirectory(GlobalUtils.LoggingFolder);
-            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.LogFilePath));
-            System.IO.File.WriteAllText(GlobalUtils.LogFilePath, "");  // Creates an empty file
+            Directory.CreateDirectory(ModPaths.LoggingFolder);
+            Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.LogFilePath));
+            System.IO.File.WriteAllText(ModPaths.LogFilePath, "");  // Creates an empty file
 
             // Characters bios
-            Directory.CreateDirectory(Path.GetDirectoryName(GlobalUtils.CharactersBiosFilePath));
+            Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.CharactersBiosFilePath));
             string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
-            System.IO.File.WriteAllText(GlobalUtils.CharactersBiosFilePath, bioInfo);
+            System.IO.File.WriteAllText(ModPaths.CharactersBiosFilePath, bioInfo);
         }
 
         /// <summary>Resets per-session state and constructs the pipeline components (NarrativeGenerator, PythonBridge) for a newly loaded map.</summary>
@@ -391,7 +391,7 @@ namespace StoryRecognition
 #endif
             if(filePath == "")
             {
-                StoreLogInFileAsync(log, GlobalUtils.LogFilePath);
+                StoreLogInFileAsync(log, ModPaths.LogFilePath);
             }
             else
             {
