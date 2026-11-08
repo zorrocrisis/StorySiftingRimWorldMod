@@ -71,7 +71,7 @@ namespace StoryRecognition.Generation
             PythonMode pythonMode = PythonMode.FullDemo,
             string generationMode = null,
             string referenceFilePath = null,
-            int targetReferenceCount = 0)
+            int? targetReferenceCount = null)
         {
             Task task = StartPythonAsync(baseFilePath, pythonMode, generationMode, referenceFilePath, targetReferenceCount);
 
@@ -92,7 +92,7 @@ namespace StoryRecognition.Generation
             PythonMode pythonMode = PythonMode.FullDemo,
             string generationMode = null,
             string referenceFilePath = null,
-            int targetReferenceCount = 0)
+            int? targetReferenceCount = null)
         {
             float startingTime = Time.time;
 
@@ -114,7 +114,10 @@ namespace StoryRecognition.Generation
                         await RunGenerationAsync(baseFilePath, pythonMode, generationMode);
                         break;
                     case PythonMode.ReferenceSifting:
-                        await RunReferenceSiftingAsync(baseFilePath, referenceFilePath, targetReferenceCount);
+                        // Without an explicit count, size the channel from sifting_parameters.txt
+                        int referencePairs = targetReferenceCount ??
+                            SiftingParameters.GetChannelSizes(await SiftingParameters.ReadAsync(ModPaths.SiftingParametersFilePath)).referencePairs;
+                        await RunReferenceSiftingAsync(baseFilePath, referenceFilePath, referencePairs);
                         break;
                 }
             }
@@ -158,17 +161,29 @@ namespace StoryRecognition.Generation
             Log.Message($"[IGN_P] [Python] Wrote unique logs to files.");
         }
 
+        /// <summary>A sifting channel's selected logs, plus what's needed to write them out.</summary>
+        private class ChannelResult
+        {
+            public List<string> ShortLogs = new List<string>();
+            public List<string> FullLogs = new List<string>();          // parallel to ShortLogs (anomaly channel)
+            public List<(string Event, string Reference)> Pairs =
+                new List<(string, string)>();                           // full logs, lowest NCD first (reference channel)
+            public Dictionary<string, int> Counts = new Dictionary<string, int>();
+            public Dictionary<string, string> Visibility = new Dictionary<string, string>();
+            public Dictionary<string, string> ShortToFull = new Dictionary<string, string>();
+        }
+
         /// <summary>
         /// Anomaly channel (AC): formats the raw log, selects the most anomalous logs and
-        /// writes them to the sifted log files. Returns the final pool as full logs, or null
-        /// if the Python step failed.
+        /// writes them to the sifted log files. Returns the selection, or null if the
+        /// Python step failed.
         /// </summary>
-        /// <param name="exactCount">
-        /// Pipeline only: ask for this many logs and trim the result down to exactly this
-        /// many, dropping the most frequent (least anomalous) ones first. The cast block is
-        /// then left to the pipeline, which builds it from both channels.
+        /// <param name="requestCount">
+        /// Pipeline only: ask for at least this many logs (overriding control/target_count
+        /// from sifting_parameters.txt). The pipeline then picks from them itself, so the
+        /// cast block and sifted_full_logs.txt are left to it.
         /// </param>
-        private async Task<List<string>> RunPreprocessAndSelectAsync(string rawLogFilePath, int? exactCount = null)
+        private async Task<ChannelResult> RunPreprocessAndSelectAsync(string rawLogFilePath, int? requestCount = null)
         {
             // Get structured logs from raw log data
             await preprocessor.GetLogEventsAsync(rawLogFilePath);
@@ -180,10 +195,10 @@ namespace StoryRecognition.Generation
             string control = siftingParameters["control"];                 // "fixed_depth" | "target_count"
             int targetCount = int.Parse(siftingParameters["target_count"]);
 
-            if (exactCount.HasValue)
+            if (requestCount.HasValue)
             {
                 control = "target_count";
-                targetCount = exactCount.Value;
+                targetCount = requestCount.Value;
             }
 
             string preprocessJson = await SipportCli.PreprocessAndSelectAsync(
@@ -202,23 +217,21 @@ namespace StoryRecognition.Generation
             }
 
             List<string> uniqueLogs = PreprocessJsonParser.ExtractUniqueLogs(preprocessJson);
-            Dictionary<string, int> counts = PreprocessJsonParser.ExtractCounts(preprocessJson);
             List<string> uniqueLogsAfterFiltering = PreprocessJsonParser.ExtractUniqueLogsAfterFiltering(preprocessJson);
-            List<string> finalLogPoolShort = PreprocessJsonParser.ExtractFinalLogPoolShort(preprocessJson);
-            Dictionary<string, string> visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson);
-            List<string> finalLogPoolFull = PreprocessJsonParser.ExtractFinalLogPoolFull(preprocessJson);
 
-            if (exactCount.HasValue && finalLogPoolShort.Count > exactCount.Value)
+            var result = new ChannelResult
             {
-                int selectedCount = finalLogPoolShort.Count;
-                TrimToMostAnomalous(finalLogPoolShort, finalLogPoolFull, counts, exactCount.Value);
-                Log.Message($"[IGN_P] [Pipeline] Anomaly channel returned {selectedCount} logs, trimmed to {finalLogPoolShort.Count}.");
-            }
+                ShortLogs = PreprocessJsonParser.ExtractFinalLogPoolShort(preprocessJson),
+                FullLogs = PreprocessJsonParser.ExtractFinalLogPoolFull(preprocessJson),
+                Counts = PreprocessJsonParser.ExtractCounts(preprocessJson),
+                Visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson),
+                ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson),
+            };
 
-            if (UseCastBlock && !exactCount.HasValue)
+            if (UseCastBlock && !requestCount.HasValue)
             {
                 // Create cast list for final log pool, if available
-                string castBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
+                string castBlock = CastBuilder.BuildCastBlock(result.FullLogs);
                 await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
                 Log.Warning($"[IGN_P] [Python] Cast block built: {castBlock}");
             }
@@ -231,47 +244,20 @@ namespace StoryRecognition.Generation
             }
 
             Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs, {uniqueLogsAfterFiltering.Count} after filtering, " +
-                        $"{finalLogPoolShort.Count} in final pool.");
+                        $"{result.ShortLogs.Count} in final pool.");
 
-            await SiftingOutputWriter.WriteUniqueLogsToFiles(uniqueLogs, uniqueLogsAfterFiltering, counts, visibility);
+            await SiftingOutputWriter.WriteUniqueLogsToFiles(uniqueLogs, uniqueLogsAfterFiltering, result.Counts, result.Visibility);
 
             // Write the final (chronologically-ordered) log pool -- description only, one per line
-            await SiftingOutputWriter.WriteFinalLogsToFiles(finalLogPoolShort, counts, visibility);
+            await SiftingOutputWriter.WriteFinalLogsToFiles(result.ShortLogs, result.Counts, result.Visibility);
 
-            // The pipeline always needs the full logs: they're the anomaly channel's input to the merge
-            if (UseReferenceSifting || exactCount.HasValue)
+            if (UseReferenceSifting && !requestCount.HasValue)
             {
-                Dictionary<string, string> shortLogToFullLogDict = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson);
-                await SiftingOutputWriter.WriteFinalFullLogsToFiles(finalLogPoolFull, shortLogToFullLogDict, counts, visibility, ModPaths.SiftedFullLogsFilePath);
+                await SiftingOutputWriter.WriteFinalFullLogsToFiles(result.FullLogs, result.ShortToFull, result.Counts, result.Visibility, ModPaths.SiftedFullLogsFilePath);
             }
 
             Log.Message($"[IGN_P] [Python] Wrote unique and final logs to files.");
-            return finalLogPoolFull;
-        }
-
-        /// <summary>
-        /// Trims the (parallel, chronologically ordered) short/full pools down to
-        /// <paramref name="count"/> logs by dropping the most frequent ones first, keeping
-        /// the remaining logs in their original order.
-        /// </summary>
-        private static void TrimToMostAnomalous(List<string> shortPool, List<string> fullPool, Dictionary<string, int> counts, int count)
-        {
-            int Frequency(int i) => counts.TryGetValue(shortPool[i], out int c) ? c : 0;
-
-            HashSet<int> dropped = new HashSet<int>(
-                Enumerable.Range(0, shortPool.Count)
-                    .OrderByDescending(Frequency)
-                    .ThenByDescending(i => i)     // among equally frequent logs, drop the latest
-                    .Take(shortPool.Count - count));
-
-            for (int i = shortPool.Count - 1; i >= 0; i--)
-            {
-                if (dropped.Contains(i))
-                {
-                    shortPool.RemoveAt(i);
-                    fullPool.RemoveAt(i);
-                }
-            }
+            return result;
         }
 
         /// <summary>Generates a narrative or dialogue. Returns false if generation failed.</summary>
@@ -328,10 +314,10 @@ namespace StoryRecognition.Generation
 
         /// <summary>
         /// Reference channel (RC): picks the event/reference log pairs with the lowest NCD and
-        /// writes them to the reference sifting files. Returns the selected full logs (event
-        /// and reference log of each pair), or null if the Python step failed.
+        /// writes them to the reference sifting files. Returns the selected pairs (lowest NCD
+        /// first), or null if the Python step failed.
         /// </summary>
-        private async Task<List<string>> RunReferenceSiftingAsync(string formattedLogFilePath, string referenceFilePath, int targetReferenceCount)
+        private async Task<ChannelResult> RunReferenceSiftingAsync(string formattedLogFilePath, string referenceFilePath, int targetReferenceCount)
         {
             if (referenceFilePath == null)
             {
@@ -355,9 +341,19 @@ namespace StoryRecognition.Generation
 
             List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
 
-            Dictionary<string, string> shortToFull = PreprocessJsonParser.ExtractReferenceShortToFullLogDict1(preprocessJson);
-            Dictionary<string, string> visibility = PreprocessJsonParser.ExtractReferenceVisibility1(preprocessJson);
-            Dictionary<string, int> counts = PreprocessJsonParser.ExtractReferenceCounts1(preprocessJson);
+            var result = new ChannelResult
+            {
+                ShortToFull = PreprocessJsonParser.ExtractReferenceShortToFullLogDict1(preprocessJson),
+                Visibility = PreprocessJsonParser.ExtractReferenceVisibility1(preprocessJson),
+                Counts = PreprocessJsonParser.ExtractReferenceCounts1(preprocessJson),
+            };
+
+            foreach (var pair in selectedPairs)
+            {
+                result.Pairs.Add((
+                    pair.TryGetValue("event_log_full", out object eventLog) ? eventLog?.ToString() ?? "" : "",
+                    pair.TryGetValue("r_log_full", out object referenceLog) ? referenceLog?.ToString() ?? "" : ""));
+            }
 
             // Debugging file
             await WriteDictsToFileAsync(ModPaths.ReferenceSiftingDebugFilePath, selectedPairs);
@@ -365,9 +361,9 @@ namespace StoryRecognition.Generation
             // Non-debugging file
             // event_log_full + dialogue_log_full
             List<string> fullLogs = PreprocessJsonParser.GetFullLogsFromSelectedPairs(selectedPairs);
-            await SiftingOutputWriter.WriteFinalFullLogsToFiles(fullLogs, shortToFull, counts, visibility, ModPaths.ReferenceSiftingFullLogsFilePath);
+            await SiftingOutputWriter.WriteFinalFullLogsToFiles(fullLogs, result.ShortToFull, result.Counts, result.Visibility, ModPaths.ReferenceSiftingFullLogsFilePath);
 
-            return fullLogs;
+            return result;
         }
 
         // ---------------------------------------------------------------------
@@ -402,8 +398,10 @@ namespace StoryRecognition.Generation
 
         /// <summary>
         /// The whole story pipeline in one go, equivalent to pressing F9, X, B, N and M in
-        /// order, with the two sifting channels sized from sifting_parameters.txt
-        /// (total_log_count and reference_share). Stops at the first step that fails.
+        /// order. Both channels are asked for more logs than needed, then the final pool is
+        /// composed here so that, after removing duplicates, it holds exactly
+        /// total_log_count logs (reference_share of them from the reference channel).
+        /// Stops at the first step that fails.
         /// </summary>
         public async Task RunStoryPipelineAsync()
         {
@@ -412,66 +410,88 @@ namespace StoryRecognition.Generation
             try
             {
                 Dictionary<string, string> parameters = await SiftingParameters.ReadAsync(ModPaths.SiftingParametersFilePath);
-                (int anomalyCount, int referencePairs) = SiftingParameters.GetChannelSizes(parameters);
+                (int total, int referenceQuota) = SiftingParameters.GetPipelineTargets(parameters);
 
-                Log.Message($"[IGN_P] [Pipeline] Anomaly channel: {anomalyCount} logs, reference channel: {referencePairs} pairs " +
-                            $"(up to {referencePairs * 2} logs).");
+                if (total == 0)
+                {
+                    FailPipeline("sifting (total_log_count is 0)");
+                    return;
+                }
+
+                // Over-request: the anomaly channel may have to fill every slot (if the reference
+                // channel overlaps it or comes up short), and reference pairs often share an event
+                // or a reference line, so a pair can add fewer than two new logs.
+                int anomalyRequest = total;
+                int referencePairRequest = referenceQuota > 0 ? referenceQuota * 2 + 2 : 0;
+
+                Log.Message($"[IGN_P] [Pipeline] Target: {total} logs, {referenceQuota} from the reference channel. " +
+                            $"Requesting {anomalyRequest} anomaly logs and {referencePairRequest} reference pairs.");
 
                 // 1. Anomaly channel (also formats the raw event log, which the reference channel reads)
                 Log.Message("[IGN_P] [Pipeline] 1/5 Anomaly channel...");
-                List<string> anomalyLogs = new List<string>();
-
-                if (anomalyCount > 0)
+                ChannelResult anomaly = await RunPreprocessAndSelectAsync(ModPaths.LogFilePath, requestCount: anomalyRequest);
+                if (anomaly == null)
                 {
-                    anomalyLogs = await RunPreprocessAndSelectAsync(ModPaths.LogFilePath, exactCount: anomalyCount);
-                    if (anomalyLogs == null)
-                    {
-                        FailPipeline("anomaly channel");
-                        return;
-                    }
-                }
-                else
-                {
-                    await preprocessor.GetLogEventsAsync(ModPaths.LogFilePath);
-                    await GeneralUtils.WriteAllLinesToFileAsync(ModPaths.SiftedFullLogsFilePath, new List<string>());
+                    FailPipeline("anomaly channel");
+                    return;
                 }
 
                 // 2. Reference channel
                 Log.Message("[IGN_P] [Pipeline] 2/5 Reference channel...");
-                List<string> referenceLogs = new List<string>();
+                ChannelResult reference = new ChannelResult();
 
-                if (referencePairs > 0 && HasLines(ModPaths.DialogueLogsFilePath))
+                if (referencePairRequest > 0 && HasLines(ModPaths.DialogueLogsFilePath))
                 {
-                    referenceLogs = await RunReferenceSiftingAsync(ModPaths.FormattedEventLogsFilePath, ModPaths.DialogueLogsFilePath, referencePairs);
-                    if (referenceLogs == null)
+                    reference = await RunReferenceSiftingAsync(ModPaths.FormattedEventLogsFilePath, ModPaths.DialogueLogsFilePath, referencePairRequest);
+                    if (reference == null)
                     {
                         FailPipeline("reference channel");
                         return;
                     }
                 }
-                else
+                else if (referencePairRequest > 0)
                 {
-                    if (referencePairs > 0)
-                        Log.Warning("[IGN_P] [Pipeline] No dialogue logs yet, skipping the reference channel.");
-
-                    await GeneralUtils.WriteAllLinesToFileAsync(ModPaths.ReferenceSiftingFullLogsFilePath, new List<string>());
+                    Log.Warning("[IGN_P] [Pipeline] No dialogue logs yet, the anomaly channel will fill the whole pool.");
                 }
 
-                if (anomalyLogs.Count == 0 && referenceLogs.Count == 0)
+                // Keep everything both channels returned, for inspection
+                await WriteCandidatesAsync(ModPaths.AnomalyCandidatesFilePath,
+                    $"# Anomaly channel: requested {anomalyRequest} logs, returned {anomaly.FullLogs.Count} (most anomalous first)",
+                    RankByAnomaly(anomaly), anomaly);
+                await WriteCandidatesAsync(ModPaths.ReferenceCandidatesFilePath,
+                    $"# Reference channel: requested {referencePairRequest} pairs, returned {reference.Pairs.Count} (lowest NCD first, event log then reference log)",
+                    reference.Pairs.SelectMany(p => new[] { p.Event, p.Reference }).ToList(), reference);
+
+                // Pick exactly `total` distinct logs from both channels
+                (List<string> referenceLogs, List<string> anomalyLogs) =
+                    ComposeFinalPool(reference.Pairs, RankByAnomaly(anomaly), total, referenceQuota);
+
+                int composedCount = referenceLogs.Count + anomalyLogs.Count;
+                Log.Message($"[IGN_P] [Pipeline] Final pool: {referenceLogs.Count} reference + {anomalyLogs.Count} anomaly = {composedCount} logs.");
+
+                if (composedCount == 0)
                 {
                     FailPipeline("sifting (both channels came back empty)");
                     return;
                 }
 
-                // The cast block covers the characters of both channels
+                if (composedCount < total)
+                {
+                    Log.Warning($"[IGN_P] [Pipeline] Only {composedCount} distinct logs available, fewer than total_log_count ({total}).");
+                }
+
+                await SiftingOutputWriter.WriteFinalFullLogsToFiles(referenceLogs, reference.ShortToFull, reference.Counts, reference.Visibility, ModPaths.ReferenceSiftingFullLogsFilePath);
+                await SiftingOutputWriter.WriteFinalFullLogsToFiles(anomalyLogs, anomaly.ShortToFull, anomaly.Counts, anomaly.Visibility, ModPaths.SiftedFullLogsFilePath);
+
+                // The cast block covers the characters of the whole final pool
                 if (UseCastBlock)
                 {
-                    string castBlock = CastBuilder.BuildCastBlock(anomalyLogs.Concat(referenceLogs).ToList());
+                    string castBlock = CastBuilder.BuildCastBlock(referenceLogs.Concat(anomalyLogs).ToList());
                     await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
                     Log.Warning($"[IGN_P] [Pipeline] Cast block built: {castBlock}");
                 }
 
-                // 3. Merge both channels: sort by time, drop duplicates, keep descriptions
+                // 3. Merge both channels: sort by time, keep descriptions
                 Log.Message("[IGN_P] [Pipeline] 3/5 Merging sifting channels...");
                 await Task.Run(() => SiftingChannelsUtils.SiftLogs(
                     ModPaths.ReferenceSiftingFullLogsFilePath,
@@ -480,8 +500,10 @@ namespace StoryRecognition.Generation
                     SiftingChannelsUtils.SortOrder.OldestFirst));
 
                 int mergedCount = File.ReadAllLines(ModPaths.SiftingChannelsShortLogsFilePath).Count(l => !string.IsNullOrWhiteSpace(l));
-                Log.Message($"[IGN_P] [Pipeline] Merged: {anomalyLogs.Count} anomaly + {referenceLogs.Count} reference logs -> " +
-                            $"{mergedCount} after removing duplicates.");
+                if (mergedCount != composedCount)
+                {
+                    Log.Warning($"[IGN_P] [Pipeline] Merge produced {mergedCount} logs, expected {composedCount}.");
+                }
 
                 // 4. Narrative from the merged logs
                 Log.Message("[IGN_P] [Pipeline] 4/5 Generating narrative...");
@@ -510,6 +532,108 @@ namespace StoryRecognition.Generation
             {
                 Log.Warning($"[IGN_P] [Pipeline] Took {Time.time - startingTime}");
             }
+        }
+
+        /// <summary>
+        /// Writes a channel's candidate logs (with counts and visibility, in the given order)
+        /// under a one-line header.
+        /// </summary>
+        private static async Task WriteCandidatesAsync(string path, string header, List<string> fullLogs, ChannelResult channel)
+        {
+            var lines = new List<string> { header };
+
+            foreach (string fullLog in fullLogs)
+            {
+                string shortLog = channel.ShortToFull.FirstOrDefault(kvp => kvp.Value == fullLog).Key;
+                int count = shortLog != null && channel.Counts.TryGetValue(shortLog, out int c) ? c : 0;
+                string visibility = shortLog != null && channel.Visibility.TryGetValue(shortLog, out string v) ? v : "UNKNOWN";
+                lines.Add($"{fullLog}[x{count}][{visibility}]");
+            }
+
+            await GeneralUtils.WriteAllLinesToFileAsync(path, lines);
+        }
+
+        /// <summary>The anomaly channel's full logs, least frequent (most anomalous) first.</summary>
+        private static List<string> RankByAnomaly(ChannelResult anomaly)
+        {
+            int Frequency(int i) => anomaly.Counts.TryGetValue(anomaly.ShortLogs[i], out int c) ? c : 0;
+
+            return Enumerable.Range(0, anomaly.FullLogs.Count)
+                .OrderBy(Frequency)
+                .ThenBy(i => i)     // among equally frequent logs, keep the earliest
+                .Select(i => anomaly.FullLogs[i])
+                .ToList();
+        }
+
+        /// <summary>
+        /// Picks up to <paramref name="total"/> distinct logs (same duplicate rule as the merge:
+        /// same _ID_, or same line if it has no ID).
+        /// 1. Reference pairs, lowest NCD first, until <paramref name="referenceQuota"/> is
+        ///    reached. A pair is taken whole, skipping lines already picked; a pair that would
+        ///    overshoot the quota is skipped in favour of a later one that fits.
+        /// 2. Anomaly logs, most anomalous first, until <paramref name="total"/> is reached.
+        /// 3. If still short, the remaining reference lines, ignoring the quota.
+        /// </summary>
+        private static (List<string> referenceLogs, List<string> anomalyLogs) ComposeFinalPool(
+            List<(string Event, string Reference)> referencePairs,
+            List<string> rankedAnomalyLogs,
+            int total,
+            int referenceQuota)
+        {
+            var picked = new HashSet<string>();
+            var referenceLogs = new List<string>();
+            var anomalyLogs = new List<string>();
+
+            List<string> NewLines(params string[] lines) =>
+                lines.Where(l => !string.IsNullOrWhiteSpace(l))
+                     .GroupBy(SiftingChannelsUtils.GetDedupKey).Select(g => g.First())
+                     .Where(l => !picked.Contains(SiftingChannelsUtils.GetDedupKey(l)))
+                     .ToList();
+
+            void Take(List<string> target, string line)
+            {
+                picked.Add(SiftingChannelsUtils.GetDedupKey(line));
+                target.Add(line);
+            }
+
+            // 1. Reference channel, up to its quota
+            referenceQuota = Math.Min(referenceQuota, total);
+            foreach (var pair in referencePairs)
+            {
+                if (referenceLogs.Count >= referenceQuota)
+                    break;
+
+                List<string> newLines = NewLines(pair.Event, pair.Reference);
+                if (newLines.Count == 0 || referenceLogs.Count + newLines.Count > referenceQuota)
+                    continue;
+
+                foreach (string line in newLines)
+                    Take(referenceLogs, line);
+            }
+
+            // 2. Anomaly channel fills the rest
+            foreach (string line in rankedAnomalyLogs)
+            {
+                if (referenceLogs.Count + anomalyLogs.Count >= total)
+                    break;
+
+                if (NewLines(line).Count == 1)
+                    Take(anomalyLogs, line);
+            }
+
+            // 3. Not enough anomaly logs: top up with leftover reference lines
+            foreach (var pair in referencePairs)
+            {
+                foreach (string line in NewLines(pair.Event, pair.Reference))
+                {
+                    if (referenceLogs.Count + anomalyLogs.Count >= total)
+                        return (referenceLogs, anomalyLogs);
+
+                    Take(referenceLogs, line);
+                }
+            }
+
+            return (referenceLogs, anomalyLogs);
         }
 
         private static void FailPipeline(string step)

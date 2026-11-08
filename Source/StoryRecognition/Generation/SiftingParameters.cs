@@ -21,11 +21,33 @@ namespace StoryRecognition.Generation
         private const float DefaultReferenceShare = 0.5f;
 
         /// <summary>
+        /// Story pipeline targets: the number of logs in the final pool (total_log_count) and
+        /// how many of them should come from the reference channel (reference_share of it).
+        /// </summary>
+        public static (int total, int referenceQuota) GetPipelineTargets(Dictionary<string, string> parameters)
+        {
+            (int total, float share) = ReadTotalAndShare(parameters);
+            int referenceQuota = (int)Math.Round(total * share, MidpointRounding.AwayFromZero);
+            return (total, referenceQuota);
+        }
+
+        /// <summary>
         /// Splits total_log_count between the two sifting channels according to
-        /// reference_share. The reference channel works in pairs (event log + reference
-        /// log), so its share is turned into a pair count; the anomaly channel gets the rest.
+        /// reference_share, for running a channel on its own (X key). The reference channel
+        /// works in pairs (event log + reference log), so its share is turned into a pair
+        /// count; the anomaly channel gets the rest.
         /// </summary>
         public static (int anomalyCount, int referencePairs) GetChannelSizes(Dictionary<string, string> parameters)
+        {
+            (int total, float share) = ReadTotalAndShare(parameters);
+
+            int referencePairs = (int)Math.Round(total * share / 2.0, MidpointRounding.AwayFromZero);
+            int anomalyCount = Math.Max(0, total - referencePairs * 2);
+
+            return (anomalyCount, referencePairs);
+        }
+
+        private static (int total, float share) ReadTotalAndShare(Dictionary<string, string> parameters)
         {
             int total = DefaultTotalLogCount;
             float share = DefaultReferenceShare;
@@ -44,13 +66,7 @@ namespace StoryRecognition.Generation
                 share = DefaultReferenceShare;
             }
 
-            total = Math.Max(0, total);
-            share = Math.Max(0f, Math.Min(1f, share));
-
-            int referencePairs = (int)Math.Round(total * share / 2.0, MidpointRounding.AwayFromZero);
-            int anomalyCount = Math.Max(0, total - referencePairs * 2);
-
-            return (anomalyCount, referencePairs);
+            return (Math.Max(0, total), Math.Max(0f, Math.Min(1f, share)));
         }
 
         public static async Task<Dictionary<string, string>> ReadAsync(string filePath)

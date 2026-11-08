@@ -149,8 +149,8 @@ namespace StoryRecognition
                   pythonBridge.StartPythonCoroutine(
                       ModPaths.FormattedEventLogsFilePath,
                       GeneralUtils.PythonMode.ReferenceSifting,
-                      referenceFilePath: ModPaths.DialogueLogsFilePath,
-                      targetReferenceCount: 3 // will be 6 logs
+                      referenceFilePath: ModPaths.DialogueLogsFilePath
+                      // pair count comes from total_log_count/reference_share in sifting_parameters.txt
                   ));
 
             }
@@ -199,7 +199,7 @@ namespace StoryRecognition
             // (same as F9, X, B, N, M in order). Channel sizes come from sifting_parameters.txt.
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F1)
             {
-                Messages.Message(new Message("[IGN_P] F11 pressed, running the story pipeline...",
+                Messages.Message(new Message("[IGN_P] F1 pressed, running the story pipeline...",
                                         MessageTypeDefOf.NegativeHealthEvent));
 
                 CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine());

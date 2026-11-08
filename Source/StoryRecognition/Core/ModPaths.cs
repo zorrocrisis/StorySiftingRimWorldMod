@@ -45,6 +45,10 @@ namespace StoryRecognition
         public static string ReferenceSiftingFullLogsFilePath => InLoggingFolder("reference_sifting_full_logs.txt");
         public static string SiftingChannelsShortLogsFilePath => InLoggingFolder("sifting_channels_short_output.txt");
 
+        // Story pipeline: everything each channel returned before the final pool was composed
+        public static string AnomalyCandidatesFilePath => InLoggingFolder("pipeline_anomaly_candidates.txt");
+        public static string ReferenceCandidatesFilePath => InLoggingFolder("pipeline_reference_candidates.txt");
+
         // Generation output
         public static string GeneratedNarrativeFilePath => InLoggingFolder("generated_narrative.txt");
         public static string GeneratedDialogueFilePath => InLoggingFolder("generated_dialogue.txt");

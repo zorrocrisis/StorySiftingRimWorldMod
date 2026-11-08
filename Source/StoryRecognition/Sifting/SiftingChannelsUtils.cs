@@ -141,6 +141,16 @@ namespace StoryRecognition.Sifting
             }
         }
 
+        /// <summary>
+        /// The key the merge uses to spot duplicate logs: the "_ID_xx_" value, or the whole
+        /// line if it has no ID.
+        /// </summary>
+        public static string GetDedupKey(string line)
+        {
+            var idMatch = IdRegex.Match(line);
+            return idMatch.Success ? idMatch.Groups["id"].Value : line;
+        }
+
         private static long GetTimestamp(string line)
         {
             var match = TimestampRegex.Match(line);
