@@ -1,9 +1,4 @@
-﻿
-#define USING_CAST_BLOCK // increases memory usage and execution time, but allows for more accurate character representation in generated stories
-
-#define USING_REFERENCE_SIFTING
-
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using UnityEditor;
 #endif
 
@@ -32,10 +27,14 @@ namespace StoryRecognition.Generation
     /// </remarks>
     public class PythonBridge
     {
+        // Build a cast block (who's who in the final log pool) after selection and pass it
+        // to story generation. Increases memory usage and execution time, but allows for
+        // more accurate character representation in generated stories.
+        private static readonly bool UseCastBlock = true;
 
-#if USING_CAST_BLOCK
-        private string currentCastBlock;
-#endif
+        // After selection, also write the final log pool as full logs (sifted_full_logs.txt),
+        // the input for the reference sifting / sifting channels steps.
+        private static readonly bool UseReferenceSifting = true;
 
         // Long-running demo process (dendrogram explorer), stopped on quit
         private Process pythonProcess;
@@ -184,14 +183,15 @@ namespace StoryRecognition.Generation
             List<string> uniqueLogsAfterFiltering = PreprocessJsonParser.ExtractUniqueLogsAfterFiltering(preprocessJson);
             List<string> finalLogPoolShort = PreprocessJsonParser.ExtractFinalLogPoolShort(preprocessJson);
             Dictionary<string, string> visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson);
-
-#if USING_CAST_BLOCK
-            // Create cast list for final log pool, if available
             List<string> finalLogPoolFull = PreprocessJsonParser.ExtractFinalLogPoolFull(preprocessJson);
-            currentCastBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
-            await SiftingOutputWriter.WriteCastBlockToFile(currentCastBlock);
-            Log.Warning($"[IGN_P] [Python] Cast block built: {currentCastBlock}");
-#endif
+
+            if (UseCastBlock)
+            {
+                // Create cast list for final log pool, if available
+                string castBlock = CastBuilder.BuildCastBlock(finalLogPoolFull);
+                await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
+                Log.Warning($"[IGN_P] [Python] Cast block built: {castBlock}");
+            }
 
             string selectionError = PreprocessJsonParser.ExtractError(preprocessJson);
 
@@ -208,10 +208,11 @@ namespace StoryRecognition.Generation
             // Write the final (chronologically-ordered) log pool -- description only, one per line
             await SiftingOutputWriter.WriteFinalLogsToFiles(finalLogPoolShort, counts, visibility);
 
-#if USING_REFERENCE_SIFTING
-            Dictionary<string, string> shortLogToFullLogDict = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson);
-            await SiftingOutputWriter.WriteFinalFullLogsToFiles(finalLogPoolFull, shortLogToFullLogDict, counts, visibility, ModPaths.SiftedFullLogsFilePath);
-#endif
+            if (UseReferenceSifting)
+            {
+                Dictionary<string, string> shortLogToFullLogDict = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson);
+                await SiftingOutputWriter.WriteFinalFullLogsToFiles(finalLogPoolFull, shortLogToFullLogDict, counts, visibility, ModPaths.SiftedFullLogsFilePath);
+            }
 
             Log.Message($"[IGN_P] [Python] Wrote unique and final logs to files.");
         }
@@ -225,14 +226,15 @@ namespace StoryRecognition.Generation
             }
 
             string preprocessJson = null;
+            string castBlockPath = UseCastBlock ? ModPaths.GeneratedCastBlockFilePath : null;
 
             if (pythonMode == PythonMode.GenerateFromLogs)
             {
-                preprocessJson = await SipportCli.GenerateFromLogsAsync(finalLogPoolPath, generationMode, castBlockPath: ModPaths.GeneratedCastBlockFilePath);
+                preprocessJson = await SipportCli.GenerateFromLogsAsync(finalLogPoolPath, generationMode, castBlockPath: castBlockPath);
             }
             else if (pythonMode == PythonMode.GenerateFromNarrative)
             {
-                preprocessJson = await SipportCli.GenerateFromNarrativeAsync(ModPaths.GeneratedNarrativeFilePath, generationMode, castBlockPath: ModPaths.GeneratedCastBlockFilePath);
+                preprocessJson = await SipportCli.GenerateFromNarrativeAsync(ModPaths.GeneratedNarrativeFilePath, generationMode, castBlockPath: castBlockPath);
             }
 
             if (preprocessJson == null)
