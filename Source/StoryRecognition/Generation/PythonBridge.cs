@@ -405,7 +405,15 @@ namespace StoryRecognition.Generation
         /// </summary>
         public async Task RunStoryPipelineAsync()
         {
-            float startingTime = Time.time;
+            Stopwatch totalTimer = Stopwatch.StartNew();
+            Stopwatch stepTimer = Stopwatch.StartNew();
+
+            // Logs how long the step that just finished took, and starts timing the next one
+            void StepDone(string step)
+            {
+                Log.Message($"[IGN_P] [Pipeline] {step} took {stepTimer.Elapsed.TotalSeconds:F2}s");
+                stepTimer.Restart();
+            }
 
             try
             {
@@ -437,6 +445,8 @@ namespace StoryRecognition.Generation
                 }
 
                 // 2. Reference channel
+                StepDone("1/5 Anomaly channel");
+
                 Log.Message("[IGN_P] [Pipeline] 2/5 Reference channel...");
                 ChannelResult reference = new ChannelResult();
 
@@ -453,6 +463,8 @@ namespace StoryRecognition.Generation
                 {
                     Log.Warning("[IGN_P] [Pipeline] No dialogue logs yet, the anomaly channel will fill the whole pool.");
                 }
+
+                StepDone("2/5 Reference channel");
 
                 // Keep everything both channels returned, for inspection
                 await WriteCandidatesAsync(ModPaths.AnomalyCandidatesFilePath,
@@ -491,6 +503,8 @@ namespace StoryRecognition.Generation
                     Log.Warning($"[IGN_P] [Pipeline] Cast block built: {castBlock}");
                 }
 
+                StepDone("Composing the final pool");
+
                 // 3. Merge both channels: sort by time, keep descriptions
                 Log.Message("[IGN_P] [Pipeline] 3/5 Merging sifting channels...");
                 await Task.Run(() => SiftingChannelsUtils.SiftLogs(
@@ -505,6 +519,8 @@ namespace StoryRecognition.Generation
                     Log.Warning($"[IGN_P] [Pipeline] Merge produced {mergedCount} logs, expected {composedCount}.");
                 }
 
+                StepDone("3/5 Merge");
+
                 // 4. Narrative from the merged logs
                 Log.Message("[IGN_P] [Pipeline] 4/5 Generating narrative...");
                 if (!await RunGenerationAsync(ModPaths.SiftingChannelsShortLogsFilePath, PythonMode.GenerateFromLogs, "narrative"))
@@ -513,6 +529,8 @@ namespace StoryRecognition.Generation
                     return;
                 }
 
+                StepDone("4/5 Narrative generation");
+
                 // 5. Dialogue from the narrative
                 Log.Message("[IGN_P] [Pipeline] 5/5 Generating dialogue...");
                 if (!await RunGenerationAsync(ModPaths.GeneratedNarrativeFilePath, PythonMode.GenerateFromNarrative, "dialogue"))
@@ -520,6 +538,8 @@ namespace StoryRecognition.Generation
                     FailPipeline("dialogue generation");
                     return;
                 }
+
+                StepDone("5/5 Dialogue generation");
 
                 Messages.Message("[IGN_P] Story pipeline finished.", MessageTypeDefOf.PositiveEvent, historical: false);
             }
@@ -530,7 +550,7 @@ namespace StoryRecognition.Generation
             }
             finally
             {
-                Log.Warning($"[IGN_P] [Pipeline] Took {Time.time - startingTime}");
+                Log.Warning($"[IGN_P] [Pipeline] Total time: {totalTimer.Elapsed.TotalSeconds:F2}s");
             }
         }
 
