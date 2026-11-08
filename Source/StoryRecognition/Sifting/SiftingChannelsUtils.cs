@@ -117,6 +117,30 @@ namespace StoryRecognition.Sifting
             File.WriteAllLines(outputFile, result);
         }
 
+        /// <summary>
+        /// Blocking version of <see cref="SiftLogsCoroutine"/> (merge -> sort -> dedup + reduce
+        /// to description), for running on a background thread. Intermediate files are
+        /// created next to outputFile and deleted afterwards.
+        /// </summary>
+        public static void SiftLogs(string inputFile1, string inputFile2, string outputFile, SortOrder order)
+        {
+            string mergedTmp = outputFile + ".merged.tmp";
+            string sortedTmp = outputFile + ".sorted.tmp";
+
+            try
+            {
+                EnsureDifferentPaths(outputFile, inputFile1, inputFile2);
+                MergeFiles(inputFile1, inputFile2, mergedTmp);
+                SortLogs(mergedTmp, sortedTmp, order);
+                ReduceToDescription(sortedTmp, outputFile);
+            }
+            finally
+            {
+                TryDelete(mergedTmp);
+                TryDelete(sortedTmp);
+            }
+        }
+
         private static long GetTimestamp(string line)
         {
             var match = TimestampRegex.Match(line);

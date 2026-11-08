@@ -195,6 +195,16 @@ namespace StoryRecognition
 #endif
 
 #if ENABLE_SUPPORT
+            // Whole story pipeline in one go: anomaly + reference channels -> merge -> narrative -> dialogue
+            // (same as F9, X, B, N, M in order). Channel sizes come from sifting_parameters.txt.
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F1)
+            {
+                Messages.Message(new Message("[IGN_P] F11 pressed, running the story pipeline...",
+                                        MessageTypeDefOf.NegativeHealthEvent));
+
+                CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine());
+            }
+
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.LeftControl)
             {
                 Messages.Message(new Message("[IGN_P] LeftControl pressed, generating narrative from logs...",

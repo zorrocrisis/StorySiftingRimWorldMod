@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using Verse;
@@ -12,6 +13,46 @@ namespace StoryRecognition.Generation
     /// </summary>
     public static class SiftingParameters
     {
+        // Story pipeline (one-key) settings
+        public const string TotalLogCountKey = "total_log_count";   // logs taken from both channels together
+        public const string ReferenceShareKey = "reference_share";  // 0..1, fraction of those logs from the reference channel
+
+        private const int DefaultTotalLogCount = 12;
+        private const float DefaultReferenceShare = 0.5f;
+
+        /// <summary>
+        /// Splits total_log_count between the two sifting channels according to
+        /// reference_share. The reference channel works in pairs (event log + reference
+        /// log), so its share is turned into a pair count; the anomaly channel gets the rest.
+        /// </summary>
+        public static (int anomalyCount, int referencePairs) GetChannelSizes(Dictionary<string, string> parameters)
+        {
+            int total = DefaultTotalLogCount;
+            float share = DefaultReferenceShare;
+
+            if (parameters.TryGetValue(TotalLogCountKey, out string totalText) &&
+                !int.TryParse(totalText, NumberStyles.Integer, CultureInfo.InvariantCulture, out total))
+            {
+                Log.Warning($"[IGN_P] Invalid {TotalLogCountKey} '{totalText}', using {DefaultTotalLogCount}.");
+                total = DefaultTotalLogCount;
+            }
+
+            if (parameters.TryGetValue(ReferenceShareKey, out string shareText) &&
+                !float.TryParse(shareText, NumberStyles.Float, CultureInfo.InvariantCulture, out share))
+            {
+                Log.Warning($"[IGN_P] Invalid {ReferenceShareKey} '{shareText}', using {DefaultReferenceShare}.");
+                share = DefaultReferenceShare;
+            }
+
+            total = Math.Max(0, total);
+            share = Math.Max(0f, Math.Min(1f, share));
+
+            int referencePairs = (int)Math.Round(total * share / 2.0, MidpointRounding.AwayFromZero);
+            int anomalyCount = Math.Max(0, total - referencePairs * 2);
+
+            return (anomalyCount, referencePairs);
+        }
+
         public static async Task<Dictionary<string, string>> ReadAsync(string filePath)
         {
             if (!File.Exists(filePath))
@@ -25,7 +66,9 @@ namespace StoryRecognition.Generation
                     { "strategy", "random" },
                     { "target_count", "10" },
                     { "depth", "1"},
-                    { "seed", "42" }
+                    { "seed", "42" },
+                    { TotalLogCountKey, DefaultTotalLogCount.ToString(CultureInfo.InvariantCulture) },
+                    { ReferenceShareKey, DefaultReferenceShare.ToString(CultureInfo.InvariantCulture) }
                 };
             }
 
