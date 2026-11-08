@@ -80,9 +80,9 @@
   <ItemGroup>
     <Compile Include="Core\CoroutineRunner.cs" />
     <Compile Include="Core\GeneralUtils.cs" />
-    <Compile Include="Core\ModPaths.cs" />
     <Compile Include="Core\LogConfig.cs" />
     <Compile Include="Core\MainEventLogGatherer.cs" />
+    <Compile Include="Core\ModPaths.cs" />
     <Compile Include="Dialogue\DialogueManager.cs" />
     <Compile Include="Dialogue\DialogueUtils.cs" />
     <Compile Include="Dialogue\SpeechBubbleManager.cs" />
@@ -93,6 +93,9 @@
     <Compile Include="Generation\CastBuilder.cs" />
     <Compile Include="Generation\PreprocessJsonParser.cs" />
     <Compile Include="Generation\PythonBridge.cs" />
+    <Compile Include="Generation\SiftingOutputWriter.cs" />
+    <Compile Include="Generation\SiftingParameters.cs" />
+    <Compile Include="Generation\SipportCli.cs" />
     <Compile Include="Patches\ArchiveLogPatches.cs" />
     <Compile Include="Patches\BattleLogPatches.cs" />
     <Compile Include="Patches\GameStatePatches.cs" />
