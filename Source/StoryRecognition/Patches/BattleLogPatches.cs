@@ -2,10 +2,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using Verse;
-using static StoryRecognition.BattleTracker;
+using static StoryRecognition.Patches.BattleTracker;
 using static StoryRecognition.MainEventLogGatherer;
 
-namespace StoryRecognition
+namespace StoryRecognition.Patches
 {
     /// <summary>
     /// Tracks the battle currently in progress so it can be summarized once it goes quiet.

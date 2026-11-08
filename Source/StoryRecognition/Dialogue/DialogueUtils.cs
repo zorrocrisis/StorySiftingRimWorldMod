@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Dialogue
 {
     public class DialogueRecord : IExposable
     {

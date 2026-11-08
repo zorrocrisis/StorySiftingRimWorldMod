@@ -7,9 +7,12 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Verse;
+using StoryRecognition.Dialogue;
 
 namespace StoryRecognition
 {
+    // Stays in the root namespace on purpose: RimWorld saves GameComponents by full
+    // class name, so moving it would make older saves log a "Could not find class" error.
     public class DialogueManager : GameComponent
     {
         private const int delaySecondsResponse = 2; // Delay for the listener's generic response in seconds

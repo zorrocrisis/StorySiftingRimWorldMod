@@ -15,6 +15,10 @@ using System;
 using System.IO;
 using UnityEngine;
 using Verse;
+using StoryRecognition.Events;
+using StoryRecognition.Generation;
+using StoryRecognition.Patches;
+using StoryRecognition.Sifting;
 
 namespace StoryRecognition
 {

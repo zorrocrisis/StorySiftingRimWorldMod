@@ -4,7 +4,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Generation
 {
     /// <summary>
     /// Headless commands of the bundled Python module (sipport.exe). Each one runs the

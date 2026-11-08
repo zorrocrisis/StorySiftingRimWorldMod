@@ -3,7 +3,7 @@ using System.Linq;
 using Verse;
 using static StoryRecognition.MainEventLogGatherer;
 
-namespace StoryRecognition
+namespace StoryRecognition.Patches
 {
     // Register health logs (adding health effects)
     [HarmonyPatch(typeof(HediffSet), nameof(HediffSet.AddDirect))]

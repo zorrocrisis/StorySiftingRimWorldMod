@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Sifting
 {
     internal partial class SiftingChannelsUtils
     {

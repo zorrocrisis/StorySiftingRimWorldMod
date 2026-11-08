@@ -14,10 +14,11 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
+using StoryRecognition.Events;
 using static StoryRecognition.GeneralUtils;
 
 
-namespace StoryRecognition
+namespace StoryRecognition.Generation
 {
     /// <summary>
     /// Entry point from the game into the Python module: runs one pipeline step per

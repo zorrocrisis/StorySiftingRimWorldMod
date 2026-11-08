@@ -4,7 +4,7 @@ using Verse;
 using Verse.AI;
 using static StoryRecognition.MainEventLogGatherer;
 
-namespace StoryRecognition
+namespace StoryRecognition.Patches
 {
     // Register job logs
     [HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob))]

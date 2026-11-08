@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Events
 {
     internal class GameInfoPreprocessingAsync
     {

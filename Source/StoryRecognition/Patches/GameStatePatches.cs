@@ -2,7 +2,7 @@
 using Verse;
 using static StoryRecognition.MainEventLogGatherer;
 
-namespace StoryRecognition
+namespace StoryRecognition.Patches
 {
     /// <summary>
     /// Resets map-loaded state when returning to the main menu.

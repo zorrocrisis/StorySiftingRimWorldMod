@@ -4,7 +4,7 @@ using System.Linq;
 using Verse;
 using static StoryRecognition.MainEventLogGatherer;
 
-namespace StoryRecognition
+namespace StoryRecognition.Patches
 {
     // Register social logs
     [HarmonyPatch(typeof(PlayLog), nameof(PlayLog.Add))]

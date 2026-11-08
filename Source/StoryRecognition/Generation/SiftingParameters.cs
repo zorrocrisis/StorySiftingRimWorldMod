@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Generation
 {
     /// <summary>
     /// Reads sifting_parameters.txt ("key: value" per line, # or // for comments),

@@ -19,7 +19,7 @@ using System.Text.RegularExpressions;
 using RimWorld;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Generation
 {
     public class CastMember
     {

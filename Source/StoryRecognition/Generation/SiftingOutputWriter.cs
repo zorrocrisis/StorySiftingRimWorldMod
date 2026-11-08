@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace StoryRecognition
+namespace StoryRecognition.Generation
 {
     /// <summary>
     /// Writes the results returned by the Python module (deduplicated logs, final log

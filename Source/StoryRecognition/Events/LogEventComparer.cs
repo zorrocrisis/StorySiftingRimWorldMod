@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 
-namespace StoryRecognition
+namespace StoryRecognition.Events
 {
     /// <summary>
     /// Full-field equality comparer for LogEvent (type, timestamp, location, ID,

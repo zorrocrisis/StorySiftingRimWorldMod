@@ -5,7 +5,7 @@ using System.Linq;
 using Verse;
 using static StoryRecognition.MainEventLogGatherer;
 
-namespace StoryRecognition
+namespace StoryRecognition.Patches
 {
     // Register archives/letters (events)
     [HarmonyPatch(typeof(Archive), nameof(Archive.Add))]

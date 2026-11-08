@@ -8,6 +8,8 @@ namespace StoryRecognition
     /// Draws word-wrapped speech bubbles above pawns: fade in/out tied to game time
     /// (pausing freezes them), semi-transparent on mouse hover, click-through, one line
     /// per pawn at a time (extra lines queue behind), and no overlap between bubbles.
+    // Stays in the root namespace on purpose: RimWorld saves GameComponents by full
+    // class name, so moving it would make older saves log a "Could not find class" error.
     public class SpeechBubbleManager : GameComponent
     {
         /// </summary>

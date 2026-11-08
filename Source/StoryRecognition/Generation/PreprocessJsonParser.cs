@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Verse;
 
-namespace StoryRecognition
+namespace StoryRecognition.Generation
 {
 
     public static class PreprocessJsonParser
