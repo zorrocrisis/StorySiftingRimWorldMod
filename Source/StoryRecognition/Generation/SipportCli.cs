@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
@@ -104,6 +105,12 @@ namespace StoryRecognition.Generation
             return RunAsync(args.ToString(), "reference_sifting_channel");
         }
 
+        /// <summary>
+        /// How long a single sipport.exe command may run before it's killed and treated as
+        /// failed, so a hung process (e.g. a stalled LLM request) can't block the pipeline.
+        /// </summary>
+        public static TimeSpan ProcessTimeout = TimeSpan.FromMinutes(5);
+
         /// <summary>Process settings shared by every sipport.exe launch.</summary>
         internal static ProcessStartInfo CreateStartInfo(string arguments)
         {
@@ -130,49 +137,71 @@ namespace StoryRecognition.Generation
         /// </summary>
         private static async Task<string> RunAsync(string arguments, string commandName)
         {
-            var process = new Process { StartInfo = CreateStartInfo(arguments) };
-
-            var stdout = new StringBuilder();
-            var stderr = new StringBuilder();
-
-            process.OutputDataReceived += (sender, e) =>
+            using (var process = new Process { StartInfo = CreateStartInfo(arguments) })
             {
-                if (!string.IsNullOrEmpty(e.Data))
+                var stdout = new StringBuilder();
+                var stderr = new StringBuilder();
+
+                // The handlers run on background threads, so guard the builders
+                process.OutputDataReceived += (sender, e) =>
                 {
-                    stdout.AppendLine(e.Data);
-                    Log.Warning("[IGN_P] [Python] " + e.Data);
-                }
-            };
+                    if (!string.IsNullOrEmpty(e.Data))
+                    {
+                        lock (stdout) stdout.AppendLine(e.Data);
+                        Log.Warning("[IGN_P] [Python] " + e.Data);
+                    }
+                };
 
-            process.ErrorDataReceived += (sender, e) =>
-            {
-                if (!string.IsNullOrEmpty(e.Data))
+                process.ErrorDataReceived += (sender, e) =>
                 {
-                    stderr.AppendLine(e.Data);
-                    Log.Warning("[IGN_P] [Python ERROR] " + e.Data);
+                    if (!string.IsNullOrEmpty(e.Data))
+                    {
+                        lock (stderr) stderr.AppendLine(e.Data);
+                        Log.Warning("[IGN_P] [Python ERROR] " + e.Data);
+                    }
+                };
+
+                // .NET Framework/Mono has no Process.WaitForExitAsync() (.NET 5+ only),
+                // so use the Exited event instead. EnableRaisingEvents must be set
+                // BEFORE Start(), or the event may not fire reliably.
+                process.EnableRaisingEvents = true;
+                var exitTcs = new TaskCompletionSource<bool>();
+                process.Exited += (sender, e) => exitTcs.TrySetResult(true);
+
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+
+                Task finished = await Task.WhenAny(exitTcs.Task, Task.Delay(ProcessTimeout));
+
+                if (finished != exitTcs.Task)
+                {
+                    Log.Error($"[IGN_P] [Python] {commandName} did not finish within {ProcessTimeout.TotalMinutes:0.#} min, killing it.");
+                    try
+                    {
+                        if (!process.HasExited)
+                            process.Kill();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Warning($"[IGN_P] [Python] Could not kill {commandName}: {ex.Message}");
+                    }
+                    return null;
                 }
-            };
 
-            // .NET Framework/Mono has no Process.WaitForExitAsync() (.NET 5+ only),
-            // so use the Exited event instead. EnableRaisingEvents must be set
-            // BEFORE Start(), or the event may not fire reliably.
-            process.EnableRaisingEvents = true;
-            var exitTcs = new TaskCompletionSource<bool>();
-            process.Exited += (sender, e) => exitTcs.TrySetResult(true);
+                // Exited can fire before the last OutputDataReceived/ErrorDataReceived
+                // callbacks have run. The parameterless WaitForExit() also waits for the
+                // redirected streams to reach end-of-file, so stdout is complete after it.
+                await Task.Run(() => process.WaitForExit());
 
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
+                if (process.ExitCode != 0)
+                {
+                    Log.Error($"[IGN_P] [Python] {commandName} exited with code {process.ExitCode}: {stderr}");
+                    return null;
+                }
 
-            await exitTcs.Task;
-
-            if (process.ExitCode != 0)
-            {
-                Log.Error($"[IGN_P] [Python] {commandName} exited with code {process.ExitCode}: {stderr}");
-                return null;
+                lock (stdout) return stdout.ToString().Trim();
             }
-
-            return stdout.ToString().Trim();
         }
     }
 }

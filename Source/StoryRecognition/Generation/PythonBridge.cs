@@ -7,6 +7,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -193,7 +194,7 @@ namespace StoryRecognition.Generation
                 await SiftingParameters.ReadAsync(ModPaths.SiftingParametersFilePath);
 
             string control = siftingParameters["control"];                 // "fixed_depth" | "target_count"
-            int targetCount = int.Parse(siftingParameters["target_count"]);
+            int targetCount = int.Parse(siftingParameters["target_count"], CultureInfo.InvariantCulture);
 
             if (requestCount.HasValue)
             {
@@ -203,12 +204,13 @@ namespace StoryRecognition.Generation
 
             string preprocessJson = await SipportCli.PreprocessAndSelectAsync(
                                     ModPaths.FormattedEventLogsFilePath,
-                                    ncdThreshold: float.Parse(siftingParameters["ncdThreshold"]),
+                                    // Invariant culture: the file always uses '.' decimals, whatever the system language
+                                    ncdThreshold: double.Parse(siftingParameters["ncdThreshold"], CultureInfo.InvariantCulture),
                                     targetCount: targetCount,
                                     control: control,
                                     strategy: siftingParameters["strategy"], // "random" | "least_frequent"
-                                    depth: int.Parse(siftingParameters["depth"]),
-                                    seed: int.Parse(siftingParameters["seed"]));
+                                    depth: int.Parse(siftingParameters["depth"], CultureInfo.InvariantCulture),
+                                    seed: int.Parse(siftingParameters["seed"], CultureInfo.InvariantCulture));
 
             if (preprocessJson == null)
             {
