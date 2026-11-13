@@ -345,9 +345,9 @@ namespace StoryRecognition.Generation
 
             var result = new ChannelResult
             {
-                ShortToFull = PreprocessJsonParser.ExtractReferenceShortToFullLogDict1(preprocessJson),
-                Visibility = PreprocessJsonParser.ExtractReferenceVisibility1(preprocessJson),
-                Counts = PreprocessJsonParser.ExtractReferenceCounts1(preprocessJson),
+                ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson),
+                Visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson),
+                Counts = PreprocessJsonParser.ExtractCounts(preprocessJson),
             };
 
             foreach (var pair in selectedPairs)

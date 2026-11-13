@@ -1,490 +1,173 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
 using Verse;
 
 namespace StoryRecognition.Generation
 {
-
+    /// <summary>
+    /// Reads the fields the mod needs from the JSON line sipport.exe prints to stdout.
+    /// Fields are looked up by name, so their order in the JSON doesn't matter. A missing
+    /// field logs a warning and gives an empty result (or null for single values).
+    /// </summary>
     public static class PreprocessJsonParser
     {
-        // Matches one JSON string token, including its surrounding quotes,
-        // correctly handling escaped quotes/backslashes inside it
-        // (so `"he said \"hi\""` is treated as ONE token, not three).
-        // Every field-specific pattern below is built on top of this.
-        private const string JsonStringToken = "\"(?:[^\"\\\\]|\\\\.)*\"";
+        // The pipeline reads several fields from the same output, so keep the last parse
+        private static readonly object cacheLock = new object();
+        private static string cachedJson;
+        private static Dictionary<string, object> cachedRoot;
 
-        /// <summary>
-        /// Extracts unique_logs : [ ... ] -- bounded up to the next known
-        /// key ("counts") rather than the next literal ']', so a log line
-        /// containing a literal ']' character can't truncate the match early.
-        /// </summary>
-        public static List<string> ExtractUniqueLogs(string json)
-        {
-            var match = Regex.Match(
-                json,
-                "\"unique_logs\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"visibility\"",
-                RegexOptions.Singleline);
+        // --- select / preprocess output ------------------------------------
 
-            return ExtractStringTokens(match);
-        }
+        public static List<string> ExtractUniqueLogs(string json) => GetStringList(json, "unique_logs");
 
-        /// <summary>
-        /// Extracts counts : { "log text": 3, ... } -- bounded up to the
-        /// next known key ("unique_logs_after_filtering").
-        /// </summary>
+        public static List<string> ExtractUniqueLogsAfterFiltering(string json) => GetStringList(json, "unique_logs_after_filtering");
+
+        public static List<string> ExtractFinalLogPoolShort(string json) => GetStringList(json, "final_log_pool_short");
+
+        public static List<string> ExtractFinalLogPoolFull(string json) => GetStringList(json, "final_log_pool_full");
+
+        public static List<string> ExtractFinalLogPoolLabels(string json) => GetStringList(json, "final_log_pool_labels");
+
+        /// <summary>How many times each (short) log appeared in the raw event log.</summary>
         public static Dictionary<string, int> ExtractCounts(string json)
         {
             var result = new Dictionary<string, int>();
 
-            var objectMatch = Regex.Match(
-                json,
-                "\"counts\"\\s*:\\s*\\{(?<body>.*?)\\}\\s*,\\s*\"unique_logs\"",
-                RegexOptions.Singleline);
-
-            if (!objectMatch.Success)
-                return result;
-
-            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>-?\\d+)";
-
-            foreach (Match pair in Regex.Matches(objectMatch.Groups["body"].Value, pairPattern))
+            foreach (var entry in GetObject(json, "counts"))
             {
-                string key = UnescapeJsonString(pair.Groups["key"].Value);
-                int value = int.Parse(pair.Groups["value"].Value);
-                result[key] = value;
+                if (entry.Value is long count)
+                    result[entry.Key] = (int)count;
             }
 
             return result;
         }
 
-        public static Dictionary<string, int> ExtractReferenceCounts1(string json)
-        {
-            var result = new Dictionary<string, int>();
+        /// <summary>Visibility tag ("V"/"NV") of each (short) log.</summary>
+        public static Dictionary<string, string> ExtractVisibility(string json) => GetStringMap(json, "visibility");
 
-            var objectMatch = Regex.Match(
-                json,
-                "\"counts\"\\s*:\\s*\\{(?<body>.*?)\\}\\s*",
-                RegexOptions.Singleline);
+        /// <summary>Full log line for each short log.</summary>
+        public static Dictionary<string, string> ExtractShortToFullLogDict(string json) => GetStringMap(json, "short_to_full");
 
-            if (!objectMatch.Success)
-            {
-                Log.Warning("[IGN_P] [ExtractReferenceCounts] No match");
-                return result;
+        // --- generate output -----------------------------------------------
 
+        /// <summary>The "error" field: null if the command succeeded.</summary>
+        public static string ExtractError(string json) => GetOptionalString(json, "error");
 
-            }
-            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>-?\\d+)";
+        /// <summary>The "mode" field ("narrative" or "dialogue").</summary>
+        public static string ExtractMode(string json) => GetOptionalString(json, "mode");
 
-            foreach (Match pair in Regex.Matches(objectMatch.Groups["body"].Value, pairPattern))
-            {
-                string key = UnescapeJsonString(pair.Groups["key"].Value);
-                int value = int.Parse(pair.Groups["value"].Value);
-                result[key] = value;
-            }
+        /// <summary>The generated story, or null if generation failed.</summary>
+        public static string ExtractStory(string json) => GetOptionalString(json, "story");
 
-            return result;
-        }
+        // --- reference_sifting_channel output --------------------------------
 
         /// <summary>
-        /// Extracts unique_logs_after_filtering : [ ... ] -- bounded up to
-        /// the next known key ("most_anomalous_log").
+        /// The selected event/reference log pairs, lowest NCD first. Each pair has
+        /// event_log_short/full, r_log_short/full, event_index, r_index and ncd.
         /// </summary>
-        public static List<string> ExtractUniqueLogsAfterFiltering(string json)
-        {
-            var match = Regex.Match(
-                json,
-                "\"visibility\"\\s*:\\s*\\{.*?\\}\\s*,\\s*\"unique_logs_after_filtering\"\\s*:\\s*\\[(?<body>.*?)\\]",
-                RegexOptions.Singleline);
-
-            return ExtractStringTokens(match);
-        }
-
-        private static List<string> ExtractStringTokens(Match arrayMatch)
-        {
-            var result = new List<string>();
-            if (!arrayMatch.Success)
-                return result;
-
-            foreach (Match token in Regex.Matches(arrayMatch.Groups["body"].Value, JsonStringToken))
-            {
-                result.Add(UnescapeJsonString(token.Value));
-            }
-            return result;
-        }
-
-        // Bounded up to the next known key, same pattern as the existing extractors.
-
-        public static Dictionary<string, string> ExtractVisibility(string json)
-        {
-            var result = new Dictionary<string, string>();
-
-            var objectMatch = Regex.Match(
-                json,
-                "\"visibility\"\\s*:\\s*\\{(?<body>.*?)\\}\\s*,\\s*\"unique_logs_after_filtering\"",
-                RegexOptions.Singleline);
-
-            if (!objectMatch.Success)
-            {
-                Log.Warning("[IGN_P] [ExtractVisibility] No match");
-                return result;
-            }
-
-            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>{JsonStringToken})";
-
-            foreach (Match pair in Regex.Matches(objectMatch.Groups["body"].Value, pairPattern))
-            {
-                string key = UnescapeJsonString(pair.Groups["key"].Value);
-                string value = UnescapeJsonString(pair.Groups["value"].Value);
-
-                result[key] = value;
-            }
-
-            return result;
-        }
-
-        public static Dictionary<string, string> ExtractReferenceVisibility1(string json)
-        {
-            var result = new Dictionary<string, string>();
-
-            var objectMatch = Regex.Match(
-                json,
-                "\"visibility\"\\s*:\\s*\\{(?<body>.*?)\\}\\s*",
-                RegexOptions.Singleline);
-
-            if (!objectMatch.Success)
-            {
-                Log.Warning("[IGN_P] [ExtractVisibility] No match");
-                return result;
-            }
-
-            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>{JsonStringToken})";
-
-            foreach (Match pair in Regex.Matches(objectMatch.Groups["body"].Value, pairPattern))
-            {
-                string key = UnescapeJsonString(pair.Groups["key"].Value);
-                string value = UnescapeJsonString(pair.Groups["value"].Value);
-
-                result[key] = value;
-            }
-
-            return result;
-        }
-
-
-        public static Dictionary<string, string> ExtractShortToFullLogDict(string json)
-        {
-            var result = new Dictionary<string, string>();
-
-            var match = Regex.Match(
-                json,
-                "\"short_to_full\"\\s*:\\s*\\{(?<body>.*?)\\}",
-                RegexOptions.Singleline);
-
-            if (!match.Success)
-            {
-                Log.Warning("[IGN_P] [ExtractShortToFullLogDict] No match");
-                return result;
-            }
-
-            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>{JsonStringToken})";
-
-            foreach (Match pair in Regex.Matches(match.Groups["body"].Value, pairPattern))
-            {
-                string key = UnescapeJsonString(pair.Groups["key"].Value);
-                string value = UnescapeJsonString(pair.Groups["value"].Value);
-
-                result[key] = value;
-            }
-
-            return result;
-        }
-
-        public static Dictionary<string, string> ExtractReferenceShortToFullLogDict1(string json)
-        {
-            var result = new Dictionary<string, string>();
-
-            var match = Regex.Match(
-                 json,
-                 "\"short_to_full\"\\s*:\\s*\\{(?<body>.*?)\\}",
-                 RegexOptions.Singleline);
-
-            if (!match.Success)
-            {
-                Log.Warning("[IGN_P] [ExtractReferenceShortToFullLogDict] No match");
-                return result;
-            }
-
-            var pairPattern = $"(?<key>{JsonStringToken})\\s*:\\s*(?<value>{JsonStringToken})";
-
-            foreach (Match pair in Regex.Matches(match.Groups["body"].Value, pairPattern))
-            {
-                string key = UnescapeJsonString(pair.Groups["key"].Value);
-                string value = UnescapeJsonString(pair.Groups["value"].Value);
-
-                result[key] = value;
-            }
-
-            return result;
-        }
-
-        public static List<string> ExtractFinalLogPoolShort(string json)
-        {
-            var match = Regex.Match(
-                json,
-                "\"final_log_pool_short\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"final_log_pool_full\"",
-                RegexOptions.Singleline);
-            return ExtractStringTokens(match);
-        }
-
-        public static List<string> ExtractFinalLogPoolFull(string json)
-        {
-            var match = Regex.Match(
-                json,
-                "\"final_log_pool_full\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"final_log_pool_labels\"",
-                RegexOptions.Singleline);
-            return ExtractStringTokens(match);
-        }
-
-        public static List<string> ExtractFinalLogPoolLabels(string json)
-        {
-            var match = Regex.Match(
-                json,
-                "\"final_log_pool_labels\"\\s*:\\s*\\[(?<body>.*?)\\]\\s*,\\s*\"error\"",
-                RegexOptions.Singleline);
-            return ExtractStringTokens(match);
-        }
-
-        // "error" is either `null` or a quoted string -- returns null for the former.
-        public static string ExtractError(string json)
-        {
-            var match = Regex.Match(
-                json,
-                $"\"error\"\\s*:\\s*(?<value>null|{JsonStringToken})",
-                RegexOptions.Singleline);
-
-            if (!match.Success)
-                return null;
-
-            string value = match.Groups["value"].Value;
-            return value == "null" ? null : UnescapeJsonString(value);
-        }
-
-        // "mode" is either `dialogue` or 'narrative'.
-        public static string ExtractMode(string json)
-        {
-            var match = Regex.Match(
-                json,
-                $"\"mode\"\\s*:\\s*(?<value>null|{JsonStringToken})",
-                RegexOptions.Singleline);
-
-            if (!match.Success)
-                return null;
-
-            string value = match.Groups["value"].Value;
-            return value == "null" ? null : UnescapeJsonString(value);
-        }
-
-        // story is either null or a JSON string -- same pattern as ExtractError.
-        public static string ExtractStory(string json)
-        {
-            var match = Regex.Match(
-                json,
-                $"\"story\"\\s*:\\s*(?<value>null|{JsonStringToken})",
-                RegexOptions.Singleline);
-
-            if (!match.Success)
-                return null;
-
-            string value = match.Groups["value"].Value;
-            return value == "null" ? null : UnescapeJsonString(value);
-        }
-
         public static List<Dictionary<string, object>> ExtractSelectedPairs(string json)
         {
             var result = new List<Dictionary<string, object>>();
 
-            var match = Regex.Match(json, "\"selected_pairs\"\\s*:\\s*\\[");
-
-            if (!match.Success)
+            foreach (object item in GetArray(json, "selected_pairs"))
             {
-                Log.Warning("[IGN_P] [ExtractSelectedPairs] No match");
-                return result;
-            }
-
-            int pos = match.Index + match.Length;
-            int depth = 0;
-            bool inString = false;
-            bool escaped = false;
-            int objectStart = -1;
-
-            for (int i = pos; i < json.Length; i++)
-            {
-                char c = json[i];
-
-                if (inString)
-                {
-                    if (escaped)
-                        escaped = false;
-                    else if (c == '\\')
-                        escaped = true;
-                    else if (c == '"')
-                        inString = false;
-
-                    continue;
-                }
-
-                if (c == '"')
-                {
-                    inString = true;
-                }
-                else if (c == '{')
-                {
-                    if (depth == 0)
-                        objectStart = i;
-
-                    depth++;
-                }
-                else if (c == '}')
-                {
-                    depth--;
-
-                    if (depth == 0 && objectStart >= 0)
-                    {
-                        string obj = json.Substring(objectStart, i - objectStart + 1);
-                        result.Add(ParsePair(obj));
-                        objectStart = -1;
-                    }
-                }
-                else if (c == ']' && depth == 0)
-                {
-                    break;
-                }
+                if (item is Dictionary<string, object> pair)
+                    result.Add(pair);
             }
 
             return result;
         }
 
-        public static List<string> GetFullLogsFromSelectedPairs(
-        List<Dictionary<string, object>> selectedPairs)
+        /// <summary>Flattens selected pairs into full logs: each pair's event log, then its reference log.</summary>
+        public static List<string> GetFullLogsFromSelectedPairs(List<Dictionary<string, object>> selectedPairs)
         {
             List<string> logs = new List<string>();
 
             foreach (var pair in selectedPairs)
             {
                 if (pair.TryGetValue("event_log_full", out object eventLog))
-                {
                     logs.Add(eventLog?.ToString() ?? "");
-                }
 
-                if (pair.TryGetValue("r_log_full", out object dialogueLog))
-                {
-                    logs.Add(dialogueLog?.ToString() ?? "");
-                }
+                if (pair.TryGetValue("r_log_full", out object referenceLog))
+                    logs.Add(referenceLog?.ToString() ?? "");
             }
 
             return logs;
         }
 
-        public static List<string> GetShortLogsFromSelectedPairs(
-List<Dictionary<string, object>> selectedPairs)
+        // --- helpers ------------------------------------------------------------
+
+        private static Dictionary<string, object> Root(string json)
         {
-            List<string> logs = new List<string>();
-
-            foreach (var pair in selectedPairs)
+            lock (cacheLock)
             {
-                if (pair.TryGetValue("event_log_short", out object eventLog))
+                if (ReferenceEquals(json, cachedJson))
+                    return cachedRoot;
+
+                Dictionary<string, object> root;
+                try
                 {
-                    logs.Add(eventLog?.ToString() ?? "");
+                    root = JsonReader.Parse(json) as Dictionary<string, object>;
+                    if (root == null)
+                        Log.Error("[IGN_P] [JSON] sipport.exe output is not a JSON object.");
+                }
+                catch (FormatException ex)
+                {
+                    Log.Error($"[IGN_P] [JSON] Could not parse sipport.exe output: {ex.Message}");
+                    root = null;
                 }
 
-                if (pair.TryGetValue("dialogue_log_short", out object dialogueLog))
-                {
-                    logs.Add(dialogueLog?.ToString() ?? "");
-                }
+                cachedJson = json;
+                cachedRoot = root ?? new Dictionary<string, object>();
+                return cachedRoot;
             }
-
-            return logs;
         }
 
-        private static Dictionary<string, object> ParsePair(string obj)
+        private static bool TryGetField(string json, string key, out object value)
         {
-            var pair = new Dictionary<string, object>();
+            if (Root(json).TryGetValue(key, out value))
+                return true;
 
-            var fields = Regex.Matches(
-                obj,
-                "\"(?<key>(?:\\\\.|[^\"\\\\])*)\"\\s*:\\s*(?<value>\"(?:\\\\.|[^\"\\\\])*\"|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?|null|true|false)");
-
-            foreach (Match field in fields)
-            {
-                string key = UnescapeJsonString("\"" + field.Groups["key"].Value + "\"");
-                string value = field.Groups["value"].Value;
-
-                if (value.StartsWith("\""))
-                    pair[key] = UnescapeJsonString(value);
-                else if (value == "null")
-                    pair[key] = null;
-                else if (value == "true" || value == "false")
-                    pair[key] = value == "true";
-                else if (value.Contains(".") || value.Contains("e") || value.Contains("E"))
-                    pair[key] = double.Parse(value, CultureInfo.InvariantCulture);
-                else
-                    pair[key] = long.Parse(value, CultureInfo.InvariantCulture);
-            }
-
-            return pair;
+            Log.Warning($"[IGN_P] [JSON] Field '{key}' missing from sipport.exe output.");
+            return false;
         }
 
+        private static List<object> GetArray(string json, string key) =>
+            TryGetField(json, key, out object value) && value is List<object> list ? list : new List<object>();
 
-        /// <summary>
-        /// Un-escapes a JSON string TOKEN (including its surrounding quotes)
-        /// back into its literal text value (\" -> ", \n -> newline, etc.).
-        /// </summary>
-        public static string UnescapeJsonString(string jsonStringToken)
+        private static Dictionary<string, object> GetObject(string json, string key) =>
+            TryGetField(json, key, out object value) && value is Dictionary<string, object> obj ? obj : new Dictionary<string, object>();
+
+        private static List<string> GetStringList(string json, string key)
         {
-            string inner = jsonStringToken.Substring(1, jsonStringToken.Length - 2);
-            var sb = new StringBuilder(inner.Length);
-
-            for (int i = 0; i < inner.Length; i++)
+            var result = new List<string>();
+            foreach (object item in GetArray(json, key))
             {
-                char c = inner[i];
-                if (c == '\\' && i + 1 < inner.Length)
-                {
-                    char next = inner[i + 1];
-                    switch (next)
-                    {
-                        case '"': sb.Append('"'); i++; break;
-                        case '\\': sb.Append('\\'); i++; break;
-                        case '/': sb.Append('/'); i++; break;
-                        case 'n': sb.Append('\n'); i++; break;
-                        case 't': sb.Append('\t'); i++; break;
-                        case 'r': sb.Append('\r'); i++; break;
-                        case 'b': sb.Append('\b'); i++; break;
-                        case 'f': sb.Append('\f'); i++; break;
-                        case 'u' when i + 5 < inner.Length:
-                            string hex = inner.Substring(i + 2, 4);
-                            if (ushort.TryParse(hex, System.Globalization.NumberStyles.HexNumber,
-                                                 System.Globalization.CultureInfo.InvariantCulture, out ushort code))
-                            {
-                                sb.Append((char)code);
-                                i += 5;
-                            }
-                            else
-                            {
-                                sb.Append(c);
-                            }
-                            break;
-                        default:
-                            sb.Append(c);
-                            break;
-                    }
-                }
-                else
-                {
-                    sb.Append(c);
-                }
+                if (item is string s)
+                    result.Add(s);
             }
-            return sb.ToString();
+            return result;
+        }
+
+        private static Dictionary<string, string> GetStringMap(string json, string key)
+        {
+            var result = new Dictionary<string, string>();
+            foreach (var entry in GetObject(json, key))
+            {
+                if (entry.Value is string s)
+                    result[entry.Key] = s;
+            }
+            return result;
+        }
+
+        /// <summary>A string field that may be null (or absent); other value types are converted to text.</summary>
+        private static string GetOptionalString(string json, string key)
+        {
+            if (!Root(json).TryGetValue(key, out object value) || value == null)
+                return null;
+
+            return value as string ?? Convert.ToString(value, CultureInfo.InvariantCulture);
         }
     }
 }
