@@ -12,6 +12,7 @@
 using HugsLib;
 using RimWorld;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using Verse;
@@ -98,167 +99,113 @@ namespace StoryRecognition
             Support10MinuteSession();
         }
 
+        // --- Hotkeys ----------------------------------------------------------
+
+        /// <summary>A hotkey: the message shown when it's pressed and what it runs.</summary>
+        private class KeyBinding
+        {
+            public string Message;
+            public Action Run;
+        }
+
+        // Built on first use, so the actions read the current pythonBridge/dialogueManager
+        private Dictionary<KeyCode, KeyBinding> keyBindings;
+
+        /// <summary>All hotkeys in one place. Adding a key twice throws at startup.</summary>
+        private Dictionary<KeyCode, KeyBinding> BuildKeyBindings()
+        {
+            var bindings = new Dictionary<KeyCode, KeyBinding>();
+
+            void Bind(KeyCode key, string message, Action run) =>
+                bindings.Add(key, new KeyBinding { Message = message, Run = run });
+
+#if ENABLE_DEMO
+            // Dendrogram explorer (Python) for demo purposes
+            Bind(KeyCode.F8, "F8 pressed, calling dendrogram explorer...",
+                () => RunPython(ModPaths.LogFilePath, GeneralUtils.PythonMode.FullDemo));
+#endif
+#if ENABLE_DEMO_TESTING
+            // Anomaly channel (AC)
+            Bind(KeyCode.F9, "F9 pressed, selecting and processing...",
+                () => RunPython(ModPaths.LogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+
+            // Preprocess and select on the dialogue logs only
+            Bind(KeyCode.F10, "F10 pressed, selecting and preprocessing dialogue only...",
+                () => RunPython(ModPaths.DialogueLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
+
+            // Reference channel (RC). Pair count comes from total_log_count/reference_share
+            // in sifting_parameters.txt
+            Bind(KeyCode.X, "X pressed, running the reference sifting channel...",
+                () => CoroutineRunner.Instance.StartCoroutine(
+                    pythonBridge.StartPythonCoroutine(
+                        ModPaths.FormattedEventLogsFilePath,
+                        GeneralUtils.PythonMode.ReferenceSifting,
+                        referenceFilePath: ModPaths.DialogueLogsFilePath)));
+
+            // Merge both channels
+            Bind(KeyCode.B, "B pressed, merging only...",
+                () => CoroutineRunner.Instance.StartCoroutine(
+                    SiftingChannelsUtils.SiftLogsCoroutine(
+                        ModPaths.ReferenceSiftingFullLogsFilePath,
+                        ModPaths.SiftedFullLogsFilePath,
+                        ModPaths.SiftingChannelsShortLogsFilePath,
+                        SiftingChannelsUtils.SortOrder.OldestFirst)));
+
+            // Narrative from the merged logs
+            Bind(KeyCode.N, "N narrative...",
+                () => RunPython(ModPaths.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+
+            // Dialogue from the generated narrative
+            Bind(KeyCode.M, "M dialogue from narrative...",
+                () => RunPython(ModPaths.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+#endif
+#if ENABLE_SUPPORT
+            // Whole story pipeline in one go: anomaly + reference channels -> merge -> narrative -> dialogue
+            // (same as F9, X, B, N, M in order). Channel sizes come from sifting_parameters.txt.
+            Bind(KeyCode.F1, "F1 pressed, running the story pipeline...",
+                () => CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine()));
+
+            Bind(KeyCode.LeftControl, "LeftControl pressed, generating narrative from logs...",
+                () => RunPython(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+
+            Bind(KeyCode.LeftAlt, "LeftAlt pressed, generating dialogue from logs...",
+                () => RunPython(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
+
+            Bind(KeyCode.P, "P pressed, generating dialogue from narrative...",
+                () => RunPython(ModPaths.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+
+            // Parse the dialogue lines into the in-memory cache once, right after they're
+            // written to disk. DialogueManager.TryShowDialogue (proximity trigger, etc.) then
+            // just reads from memory, no per-call file I/O.
+            Bind(KeyCode.L, "L pressed, loading dialogue...",
+                () => dialogueManager.LoadDialogueFromFile(ModPaths.GeneratedDialogueFilePath));
+
+            Bind(KeyCode.K, "K pressed, showing available dialogue...",
+                () => Current.Game.GetComponent<DialogueManager>().PrintAllKnowledge());
+#endif
+            return bindings;
+        }
+
+        private void RunPython(string filePath, GeneralUtils.PythonMode mode, string generationMode = null) =>
+            CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartPythonCoroutine(filePath, mode, generationMode));
+
         // Trigger HUGS hotkey logic here
         public override void OnGUI()
         {
             base.OnGUI();
 
-            // Key press to get best narrative
             Event e = Event.current;
+            if (e.type != EventType.KeyDown)
+                return;
 
-#if ENABLE_DEMO
-            // Runs the dendrogram explorer (Python) for demo purposes
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F8)
+            if (keyBindings == null)
+                keyBindings = BuildKeyBindings();
+
+            if (keyBindings.TryGetValue(e.keyCode, out KeyBinding binding))
             {
-                Messages.Message(new Message("[IGN_P] F8 pressed, calling dendrogram explorer...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(ModPaths.LogFilePath, GeneralUtils.PythonMode.FullDemo));
+                Messages.Message(new Message("[IGN_P] " + binding.Message, MessageTypeDefOf.NegativeHealthEvent));
+                binding.Run();
             }
-#endif
-#if ENABLE_DEMO_TESTING
-            // 
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F9)
-            {
-                Messages.Message(new Message("[IGN_P] F9 pressed, selecting and processing...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(ModPaths.LogFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
-
-
-            }
-            // Preprocess and selection process only for dialogue logs
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F10)
-            {
-                Messages.Message(new Message("[IGN_P] F10 pressed, selecting and preprocessing dialogue only...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(ModPaths.DialogueLogsFilePath, GeneralUtils.PythonMode.PreprocessAndSelect));
-            }
-
-            // Preprocess and selection process only for dialogue logs
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.X)
-            {
-                Messages.Message(new Message("[IGN_P] X pressed, selecting and preprocessing dialogue only...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(
-                  pythonBridge.StartPythonCoroutine(
-                      ModPaths.FormattedEventLogsFilePath,
-                      GeneralUtils.PythonMode.ReferenceSifting,
-                      referenceFilePath: ModPaths.DialogueLogsFilePath
-                      // pair count comes from total_log_count/reference_share in sifting_parameters.txt
-                  ));
-
-            }
-
-            // Preprocess and selection process only for dialogue logs
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.B)
-            {
-                Messages.Message(new Message("[IGN_P] B pressed, merging only...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(
-                    SiftingChannelsUtils.SiftLogsCoroutine(
-                        ModPaths.ReferenceSiftingFullLogsFilePath,
-                        ModPaths.SiftedFullLogsFilePath,
-                        ModPaths.SiftingChannelsShortLogsFilePath,
-                        SiftingChannelsUtils.SortOrder.OldestFirst
-                ));
-
-            }
-
-            // Preprocess and selection process only for dialogue logs
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.N)
-            {
-                Messages.Message(new Message("[IGN_P] N narrative...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                // Generate dialogue from a final log selection
-                CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(ModPaths.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
-            }
-
-            // Preprocess and selection process only for dialogue logs
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M)
-            {
-                Messages.Message(new Message("[IGN_P] M narrative from dialogue...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                // Generate dialogue from a final log selection
-                CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(ModPaths.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
-            }
-#endif
-
-#if ENABLE_SUPPORT
-            // Whole story pipeline in one go: anomaly + reference channels -> merge -> narrative -> dialogue
-            // (same as F9, X, B, N, M in order). Channel sizes come from sifting_parameters.txt.
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F1)
-            {
-                Messages.Message(new Message("[IGN_P] F1 pressed, running the story pipeline...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine());
-            }
-
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.LeftControl)
-            {
-                Messages.Message(new Message("[IGN_P] LeftControl pressed, generating narrative from logs...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-
-                // Generate dialogue from a final log selection
-                CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
-
-            }
-
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.LeftAlt)
-            {
-                Messages.Message(new Message("[IGN_P] LeftAlt pressed, generating dialogue from logs...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                // Generate dialogue from a final log selection
-                CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
-            }
-
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.P)
-            {
-                Messages.Message(new Message("[IGN_P] P pressed, generating dialogue from narrative...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                // Generate dialogue from a final log selection
-                CoroutineRunner.Instance.StartCoroutine(
-                        pythonBridge.StartPythonCoroutine(ModPaths.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
-
-            }
-
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.L)
-            {
-                Messages.Message(new Message("[IGN_P] L pressed, loading dialogue...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-
-                // Parse the dialogue lines into the in-memory cache once, right after
-                // they're written to disk — DialogueManager.TryShowDialogue (H-key handler,
-                // proximity trigger, etc.) then just reads from memory, no per-call file I/O.
-                dialogueManager.LoadDialogueFromFile(ModPaths.GeneratedDialogueFilePath);
-
-            }
-
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.K)
-            {
-                Messages.Message(new Message("[IGN_P] K pressed, showing available dialogue...",
-                                        MessageTypeDefOf.NegativeHealthEvent));
-
-                Current.Game.GetComponent<DialogueManager>().PrintAllKnowledge();
-            }
-#endif
         }
 
         public override void WorldLoaded()
