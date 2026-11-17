@@ -21,8 +21,8 @@ namespace StoryRecognition.Patches
 
         /// <summary>
         /// Once a battle has been quiet for 5000 ticks, finalizes it: writes a single
-        /// summary "Battle" log entry using RimWorld's generated battle name, and resets
-        /// the battle-tracking state for the next one.
+        /// summary "Battle" log entry (RimWorld's battle name, or who fought whom when
+        /// unaffiliated creatures took part), and resets the battle-tracking state.
         /// </summary>
         internal static void CheckBattleEnd()
         {
@@ -33,12 +33,22 @@ namespace StoryRecognition.Patches
                 {
                     timerStarted = false;
 
-                    // Initial participating things
-                    IEnumerable<Thing> participatingThings = battleRef.Entries[0].GetConcerns();
-                    List<string> participatingThingsIDsList = participatingThings.Select(t => t.ThingID).ToList();
+                    // Everyone who took part, across all of the battle's entries
+                    List<Thing> participants = battleRef.Entries
+                        .SelectMany(e => e.GetConcerns())
+                        .Where(t => t != null)
+                        .Distinct()
+                        .ToList();
+                    List<string> participatingThingsIDsList = participants.Select(t => t.ThingID).ToList();
 
-                    // Give name to battle 
-                    string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_Battle: {battleRef.GetName()}";
+                    // RimWorld's own name between factions ("New Arrivals vs Red Fang"). With
+                    // unaffiliated participants (wild animals) it gives "X vs Unaffiliated" or a
+                    // random title like "The turkey's report", so name the participants instead.
+                    string battleName = participants.Any(t => t.Faction == null)
+                        ? DescribeSides(participants)
+                        : battleRef.GetName();
+
+                    string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_Battle: {battleName}";
                     LogTagProcessingAndStoring(battleInfo, IsOnScreen(battlePosition));
 
                    // Reset auxiliary variables
@@ -50,6 +60,46 @@ namespace StoryRecognition.Patches
 
             }
         }
+
+        /// <summary>
+        /// Who fought whom, e.g. "Stench vs. the turkey" or "Stench, Boyd vs. 3 wolves"
+        /// (used for battles with unaffiliated participants).
+        /// Participants are grouped into sides by faction, the player's side first. If they
+        /// all share one faction (a brawl, animals fighting), each one is its own side.
+        /// </summary>
+        private static string DescribeSides(List<Thing> participants)
+        {
+            List<List<Thing>> sides = participants
+                .GroupBy(t => t.Faction)
+                .OrderByDescending(g => g.Key != null && g.Key.IsPlayer)
+                .Select(g => g.ToList())
+                .ToList();
+
+            if (sides.Count == 1)
+                sides = participants.Select(t => new List<Thing> { t }).ToList();
+
+            return string.Join(" vs. ", sides.Select(DescribeSide));
+        }
+
+        /// <summary>Named pawns by short name, everything else counted by kind ("the turkey", "3 wolves").</summary>
+        private static string DescribeSide(List<Thing> side)
+        {
+            var parts = new List<string>();
+
+            parts.AddRange(side.Where(IsNamed).Select(t => t.LabelShort));
+
+            foreach (IGrouping<string, Thing> kind in side.Where(t => !IsNamed(t)).GroupBy(t => t.LabelNoCount))
+            {
+                int count = kind.Count();
+                parts.Add(count == 1
+                    ? $"the {kind.Key}"
+                    : $"{count} {Find.ActiveLanguageWorker.Pluralize(kind.Key, count)}");
+            }
+
+            return string.Join(", ", parts);
+        }
+
+        private static bool IsNamed(Thing thing) => thing is Pawn pawn && pawn.Name != null;
     }
 
     // Register battle entries
