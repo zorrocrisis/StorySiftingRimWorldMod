@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using System;
+using System.Collections.Generic;
 using Verse;
 using Verse.AI;
 using static StoryRecognition.MainEventLogGatherer;
@@ -35,7 +36,7 @@ namespace StoryRecognition.Patches
             // Verification to ensure we don't get the "LabelNoCount on Corpse while Bugged" bug
             try
             {
-                string report = __instance.curJob.GetReport(affectedPawn);
+                string report = ShortenPawnLabels(__instance.curJob.GetReport(affectedPawn), __instance.curJob);
                 string info = $"JOB_Timestamp_{timestamp}_Location_{affectedPawn.Position}_ID_J{ExtractLoadIdSuffix(__instance.curJob.GetUniqueLoadID())}_Actors_{actorID}_FullInfo_{pawnName} {report}";
                 LogTagProcessingAndStoring(info, IsOnScreen(affectedPawn.Position));
             }
@@ -47,5 +48,47 @@ namespace StoryRecognition.Patches
 
         }
 
+        /// <summary>
+        /// RimWorld's job reports name pawns by their full label, which includes their title
+        /// (e.g. "burying Anteater, Shaman (dead) in grave"). The title adds nothing to the
+        /// story, so each target pawn's full label is swapped for its short name.
+        /// </summary>
+        private static string ShortenPawnLabels(string report, Job job)
+        {
+            foreach (Pawn pawn in TargetPawns(job))
+            {
+                string fullLabel = pawn.Label;
+                string shortLabel = pawn.LabelShort;
+
+                if (!fullLabel.NullOrEmpty() && !shortLabel.NullOrEmpty() && fullLabel != shortLabel)
+                    report = report.Replace(fullLabel, shortLabel);
+            }
+
+            return report;
+        }
+
+        /// <summary>The pawns a job targets, including the pawn inside a targeted corpse.</summary>
+        private static IEnumerable<Pawn> TargetPawns(Job job)
+        {
+            foreach (LocalTargetInfo target in new[] { job.targetA, job.targetB, job.targetC })
+            {
+                if (AsPawn(target.Thing) is Pawn pawn)
+                    yield return pawn;
+            }
+
+            foreach (List<LocalTargetInfo> queue in new[] { job.targetQueueA, job.targetQueueB })
+            {
+                if (queue == null)
+                    continue;
+
+                foreach (LocalTargetInfo target in queue)
+                {
+                    if (AsPawn(target.Thing) is Pawn pawn)
+                        yield return pawn;
+                }
+            }
+        }
+
+        private static Pawn AsPawn(Thing thing) => thing as Pawn ?? (thing as Corpse)?.InnerPawn;
     }
 }
