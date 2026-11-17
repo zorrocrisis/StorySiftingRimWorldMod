@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the mod's pure logic (JSON parsing, sifting parameters, final pool
+    composition, log merging, buffered event log writing). Same framework as the mod.
+    Run with:  dotnet test Source/StoryRecognition.Tests   (from the repo root, Mods/StoryRecognition)
+          or:  dotnet test ..\StoryRecognition.Tests       (from Source/StoryRecognition)
+          or:  dotnet test                                 (from this folder)
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RimWorldManaged>$(MSBuildThisFileDirectory)..\..\..\..\RimWorldWin64_Data\Managed\</RimWorldManaged>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StoryRecognition\StoryRecognition.csproj" />
+
+    <!-- Loaded only so the mod's types resolve; tests never call into the game itself -->
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(RimWorldManaged)Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(RimWorldManaged)UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

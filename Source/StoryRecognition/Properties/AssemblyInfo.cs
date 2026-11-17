@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 // As informações gerais sobre um assembly são controladas por
@@ -17,6 +18,9 @@ using System.Runtime.InteropServices;
 // para componentes COM. Caso precise acessar um tipo neste assembly de
 // COM, defina o atributo ComVisible como true nesse tipo.
 [assembly: ComVisible(false)]
+
+// The unit tests (Source/StoryRecognition.Tests) reach internal helpers and ModLog.TestSink
+[assembly: InternalsVisibleTo("StoryRecognition.Tests")]
 
 // O GUID a seguir será destinado à ID de typelib se este projeto for exposto para COM
 [assembly: Guid("b98fc9a4-d3c5-404e-93ef-dfd35f0c1026")]

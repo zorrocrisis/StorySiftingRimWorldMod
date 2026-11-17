@@ -477,14 +477,16 @@ namespace StoryRecognition.Generation
                 // Keep everything both channels returned, for inspection
                 await WriteCandidatesAsync(ModPaths.AnomalyCandidatesFilePath,
                     $"# Anomaly channel: requested {anomalyRequest} logs, returned {anomaly.FullLogs.Count} (most anomalous first)",
-                    RankByAnomaly(anomaly), anomaly);
+                    FinalPoolComposer.RankByAnomaly(anomaly.ShortLogs, anomaly.FullLogs, anomaly.Counts), anomaly);
                 await WriteCandidatesAsync(ModPaths.ReferenceCandidatesFilePath,
                     $"# Reference channel: requested {referencePairRequest} pairs, returned {reference.Pairs.Count} (lowest NCD first, event log then reference log)",
                     reference.Pairs.SelectMany(p => new[] { p.Event, p.Reference }).ToList(), reference);
 
                 // Pick exactly `total` distinct logs from both channels
                 (List<string> referenceLogs, List<string> anomalyLogs) =
-                    ComposeFinalPool(reference.Pairs, RankByAnomaly(anomaly), total, referenceQuota);
+                    FinalPoolComposer.Compose(reference.Pairs,
+                        FinalPoolComposer.RankByAnomaly(anomaly.ShortLogs, anomaly.FullLogs, anomaly.Counts),
+                        total, referenceQuota);
 
                 int composedCount = referenceLogs.Count + anomalyLogs.Count;
                 ModLog.Info("Pipeline", $"Final pool: {referenceLogs.Count} reference + {anomalyLogs.Count} anomaly = {composedCount} logs.");
@@ -579,89 +581,6 @@ namespace StoryRecognition.Generation
             }
 
             await GeneralUtils.WriteAllLinesToFileAsync(path, lines);
-        }
-
-        /// <summary>The anomaly channel's full logs, least frequent (most anomalous) first.</summary>
-        private static List<string> RankByAnomaly(ChannelResult anomaly)
-        {
-            int Frequency(int i) => anomaly.Counts.TryGetValue(anomaly.ShortLogs[i], out int c) ? c : 0;
-
-            return Enumerable.Range(0, anomaly.FullLogs.Count)
-                .OrderBy(Frequency)
-                .ThenBy(i => i)     // among equally frequent logs, keep the earliest
-                .Select(i => anomaly.FullLogs[i])
-                .ToList();
-        }
-
-        /// <summary>
-        /// Picks up to <paramref name="total"/> distinct logs (same duplicate rule as the merge:
-        /// same _ID_, or same line if it has no ID).
-        /// 1. Reference pairs, lowest NCD first, until <paramref name="referenceQuota"/> is
-        ///    reached. A pair is taken whole, skipping lines already picked; a pair that would
-        ///    overshoot the quota is skipped in favour of a later one that fits.
-        /// 2. Anomaly logs, most anomalous first, until <paramref name="total"/> is reached.
-        /// 3. If still short, the remaining reference lines, ignoring the quota.
-        /// </summary>
-        private static (List<string> referenceLogs, List<string> anomalyLogs) ComposeFinalPool(
-            List<(string Event, string Reference)> referencePairs,
-            List<string> rankedAnomalyLogs,
-            int total,
-            int referenceQuota)
-        {
-            var picked = new HashSet<string>();
-            var referenceLogs = new List<string>();
-            var anomalyLogs = new List<string>();
-
-            List<string> NewLines(params string[] lines) =>
-                lines.Where(l => !string.IsNullOrWhiteSpace(l))
-                     .GroupBy(SiftingChannelsUtils.GetDedupKey).Select(g => g.First())
-                     .Where(l => !picked.Contains(SiftingChannelsUtils.GetDedupKey(l)))
-                     .ToList();
-
-            void Take(List<string> target, string line)
-            {
-                picked.Add(SiftingChannelsUtils.GetDedupKey(line));
-                target.Add(line);
-            }
-
-            // 1. Reference channel, up to its quota
-            referenceQuota = Math.Min(referenceQuota, total);
-            foreach (var pair in referencePairs)
-            {
-                if (referenceLogs.Count >= referenceQuota)
-                    break;
-
-                List<string> newLines = NewLines(pair.Event, pair.Reference);
-                if (newLines.Count == 0 || referenceLogs.Count + newLines.Count > referenceQuota)
-                    continue;
-
-                foreach (string line in newLines)
-                    Take(referenceLogs, line);
-            }
-
-            // 2. Anomaly channel fills the rest
-            foreach (string line in rankedAnomalyLogs)
-            {
-                if (referenceLogs.Count + anomalyLogs.Count >= total)
-                    break;
-
-                if (NewLines(line).Count == 1)
-                    Take(anomalyLogs, line);
-            }
-
-            // 3. Not enough anomaly logs: top up with leftover reference lines
-            foreach (var pair in referencePairs)
-            {
-                foreach (string line in NewLines(pair.Event, pair.Reference))
-                {
-                    if (referenceLogs.Count + anomalyLogs.Count >= total)
-                        return (referenceLogs, anomalyLogs);
-
-                    Take(referenceLogs, line);
-                }
-            }
-
-            return (referenceLogs, anomalyLogs);
         }
 
         private static void FailPipeline(string step)
