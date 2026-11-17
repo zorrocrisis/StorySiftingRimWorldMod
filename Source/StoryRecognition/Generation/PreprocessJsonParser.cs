@@ -54,7 +54,7 @@ namespace StoryRecognition.Generation
         /// <summary>The "error" field: null if the command succeeded.</summary>
         public static string ExtractError(string json) => GetOptionalString(json, "error");
 
-        /// <summary>The "mode" field ("narrative" or "dialogue").</summary>
+        /// <summary>The "mode" field, as sipport.exe sends it ("narrative" or "dialogue").</summary>
         public static string ExtractMode(string json) => GetOptionalString(json, "mode");
 
         /// <summary>The generated story, or null if generation failed.</summary>

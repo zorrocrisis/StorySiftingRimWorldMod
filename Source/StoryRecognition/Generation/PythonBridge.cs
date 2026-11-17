@@ -70,7 +70,7 @@ namespace StoryRecognition.Generation
         public IEnumerator StartPythonCoroutine(
             string baseFilePath,
             PythonMode pythonMode = PythonMode.FullDemo,
-            string generationMode = null,
+            GenerationMode? generationMode = null,
             string referenceFilePath = null,
             int? targetReferenceCount = null)
         {
@@ -91,7 +91,7 @@ namespace StoryRecognition.Generation
         public async Task StartPythonAsync(
             string baseFilePath,
             PythonMode pythonMode = PythonMode.FullDemo,
-            string generationMode = null,
+            GenerationMode? generationMode = null,
             string referenceFilePath = null,
             int? targetReferenceCount = null)
         {
@@ -263,7 +263,7 @@ namespace StoryRecognition.Generation
         }
 
         /// <summary>Generates a narrative or dialogue. Returns false if generation failed.</summary>
-        private async Task<bool> RunGenerationAsync(string finalLogPoolPath, PythonMode pythonMode, string generationMode)
+        private async Task<bool> RunGenerationAsync(string finalLogPoolPath, PythonMode pythonMode, GenerationMode? generationMode)
         {
             if (generationMode == null)
             {
@@ -276,11 +276,11 @@ namespace StoryRecognition.Generation
 
             if (pythonMode == PythonMode.GenerateFromLogs)
             {
-                preprocessJson = await SipportCli.GenerateFromLogsAsync(finalLogPoolPath, generationMode, castBlockPath: castBlockPath);
+                preprocessJson = await SipportCli.GenerateFromLogsAsync(finalLogPoolPath, generationMode.Value, castBlockPath: castBlockPath);
             }
             else if (pythonMode == PythonMode.GenerateFromNarrative)
             {
-                preprocessJson = await SipportCli.GenerateFromNarrativeAsync(ModPaths.GeneratedNarrativeFilePath, generationMode, castBlockPath: castBlockPath);
+                preprocessJson = await SipportCli.GenerateFromNarrativeAsync(ModPaths.GeneratedNarrativeFilePath, generationMode.Value, castBlockPath: castBlockPath);
             }
 
             if (preprocessJson == null)
@@ -301,11 +301,11 @@ namespace StoryRecognition.Generation
                 Log.Message($"[IGN_P] Generated story ({story.Length} chars).");
             }
 
-            if (generationMode == "dialogue")
+            if (generationMode == GenerationMode.Dialogue)
             {
                 await GeneralUtils.AppendJsonArrayAsync(ModPaths.GeneratedDialogueFilePath, story);
             }
-            else if (generationMode == "narrative")
+            else
             {
                 await GeneralUtils.WriteToFileAsync(ModPaths.GeneratedNarrativeFilePath, story);
             }
@@ -525,7 +525,7 @@ namespace StoryRecognition.Generation
 
                 // 4. Narrative from the merged logs
                 Log.Message("[IGN_P] [Pipeline] 4/5 Generating narrative...");
-                if (!await RunGenerationAsync(ModPaths.SiftingChannelsShortLogsFilePath, PythonMode.GenerateFromLogs, "narrative"))
+                if (!await RunGenerationAsync(ModPaths.SiftingChannelsShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Narrative))
                 {
                     FailPipeline("narrative generation");
                     return;
@@ -535,7 +535,7 @@ namespace StoryRecognition.Generation
 
                 // 5. Dialogue from the narrative
                 Log.Message("[IGN_P] [Pipeline] 5/5 Generating dialogue...");
-                if (!await RunGenerationAsync(ModPaths.GeneratedNarrativeFilePath, PythonMode.GenerateFromNarrative, "dialogue"))
+                if (!await RunGenerationAsync(ModPaths.GeneratedNarrativeFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue))
                 {
                     FailPipeline("dialogue generation");
                     return;

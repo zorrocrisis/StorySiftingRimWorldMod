@@ -153,11 +153,11 @@ namespace StoryRecognition
 
             // Narrative from the merged logs
             Bind(KeyCode.N, "N narrative...",
-                () => RunPython(ModPaths.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+                () => RunPython(ModPaths.SiftingChannelsShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, GenerationMode.Narrative));
 
             // Dialogue from the generated narrative
             Bind(KeyCode.M, "M dialogue from narrative...",
-                () => RunPython(ModPaths.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+                () => RunPython(ModPaths.GeneratedNarrativeFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
 #endif
 #if ENABLE_SUPPORT
             // Whole story pipeline in one go: anomaly + reference channels -> merge -> narrative -> dialogue
@@ -166,13 +166,13 @@ namespace StoryRecognition
                 () => CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine()));
 
             Bind(KeyCode.LeftControl, "LeftControl pressed, generating narrative from logs...",
-                () => RunPython(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "narrative"));
+                () => RunPython(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, GenerationMode.Narrative));
 
             Bind(KeyCode.LeftAlt, "LeftAlt pressed, generating dialogue from logs...",
-                () => RunPython(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, "dialogue"));
+                () => RunPython(ModPaths.SiftedShortLogsFilePath, GeneralUtils.PythonMode.GenerateFromLogs, GenerationMode.Dialogue));
 
             Bind(KeyCode.P, "P pressed, generating dialogue from narrative...",
-                () => RunPython(ModPaths.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, "dialogue"));
+                () => RunPython(ModPaths.FormattedEventLogsFilePath, GeneralUtils.PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
 
             // Parse the dialogue lines into the in-memory cache once, right after they're
             // written to disk. DialogueManager.TryShowDialogue (proximity trigger, etc.) then
@@ -186,7 +186,7 @@ namespace StoryRecognition
             return bindings;
         }
 
-        private void RunPython(string filePath, GeneralUtils.PythonMode mode, string generationMode = null) =>
+        private void RunPython(string filePath, GeneralUtils.PythonMode mode, GenerationMode? generationMode = null) =>
             CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartPythonCoroutine(filePath, mode, generationMode));
 
         // Trigger HUGS hotkey logic here

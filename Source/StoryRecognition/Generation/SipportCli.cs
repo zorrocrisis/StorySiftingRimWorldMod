@@ -7,6 +7,13 @@ using Verse;
 
 namespace StoryRecognition.Generation
 {
+    /// <summary>What a generate command produces.</summary>
+    public enum GenerationMode
+    {
+        Narrative,
+        Dialogue,
+    }
+
     /// <summary>
     /// Headless commands of the bundled Python module (sipport.exe). Each one runs the
     /// executable to completion and returns the single line of JSON it prints to stdout,
@@ -58,13 +65,13 @@ namespace StoryRecognition.Generation
         /// </summary>
         public static Task<string> GenerateFromLogsAsync(
             string finalLogPoolPath,
-            string generationMode = "narrative", // "narrative" | "dialogue"
+            GenerationMode generationMode = GenerationMode.Narrative,
             string castBlockPath = null)
         {
             var args = new StringBuilder("generate_from_logs");
             args.Append($" --final-log-pool \"{finalLogPoolPath}\"");
             args.Append($" --bios-log \"{ModPaths.CharactersBiosFilePath}\"");
-            args.Append($" --generation-mode {generationMode}");
+            args.Append($" --generation-mode {ToCliValue(generationMode)}");
             if (castBlockPath != null)
                 args.Append($" --cast-block-path \"{castBlockPath}\"");
 
@@ -76,13 +83,13 @@ namespace StoryRecognition.Generation
         /// </summary>
         public static Task<string> GenerateFromNarrativeAsync(
             string inputNarrativePath,
-            string generationMode = "narrative", // "narrative" | "dialogue"
+            GenerationMode generationMode = GenerationMode.Narrative,
             string castBlockPath = null)
         {
             var args = new StringBuilder("generate_from_narrative");
             args.Append($" --input-narrative-path \"{inputNarrativePath}\"");
             args.Append($" --bios-log \"{ModPaths.CharactersBiosFilePath}\"");
-            args.Append($" --generation-mode {generationMode}");
+            args.Append($" --generation-mode {ToCliValue(generationMode)}");
             if (castBlockPath != null)
                 args.Append($" --cast-block-path \"{castBlockPath}\"");
 
@@ -104,6 +111,10 @@ namespace StoryRecognition.Generation
 
             return RunAsync(args.ToString(), "reference_sifting_channel");
         }
+
+        /// <summary>The value sipport.exe expects for --generation-mode.</summary>
+        private static string ToCliValue(GenerationMode mode) =>
+            mode == GenerationMode.Dialogue ? "dialogue" : "narrative";
 
         /// <summary>
         /// How long a single sipport.exe command may run before it's killed and treated as
