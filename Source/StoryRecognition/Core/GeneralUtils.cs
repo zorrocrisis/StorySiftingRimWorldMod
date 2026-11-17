@@ -223,19 +223,6 @@ namespace StoryRecognition
             }
         }
 
-        /// <summary>
-        /// Enumerates the two modes of operation for the Python script that performs preprocessing and demo
-        /// </summary>
-        public enum PythonMode
-        {
-            Preprocess,
-            FullDemo,
-            PreprocessAndSelect,
-            GenerateFromLogs,
-            GenerateFromNarrative,
-            ReferenceSifting,
-        }
-
 
         /// <summary>
         /// Formats each log as "{log text}[x{count}]", e.g.

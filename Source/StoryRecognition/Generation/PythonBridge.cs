@@ -15,11 +15,20 @@ using UnityEngine;
 using Verse;
 using StoryRecognition.Events;
 using StoryRecognition.Sifting;
-using static StoryRecognition.GeneralUtils;
-
 
 namespace StoryRecognition.Generation
 {
+    /// <summary>Which pipeline step <see cref="PythonBridge.StartPythonAsync"/> runs.</summary>
+    public enum PythonMode
+    {
+        Preprocess,
+        FullDemo,
+        PreprocessAndSelect,
+        GenerateFromLogs,
+        GenerateFromNarrative,
+        ReferenceSifting,
+    }
+
     /// <summary>
     /// Entry point from the game into the Python module: runs one pipeline step per
     /// call (preprocess, select, generate, reference sifting) and writes its results
@@ -202,7 +211,7 @@ namespace StoryRecognition.Generation
                 targetCount = requestCount.Value;
             }
 
-            string preprocessJson = await SipportCli.PreprocessAndSelectAsync(
+            string selectJson = await SipportCli.PreprocessAndSelectAsync(
                                     ModPaths.FormattedEventLogsFilePath,
                                     // Invariant culture: the file always uses '.' decimals, whatever the system language
                                     ncdThreshold: double.Parse(siftingParameters["ncdThreshold"], CultureInfo.InvariantCulture),
@@ -212,22 +221,22 @@ namespace StoryRecognition.Generation
                                     depth: int.Parse(siftingParameters["depth"], CultureInfo.InvariantCulture),
                                     seed: int.Parse(siftingParameters["seed"], CultureInfo.InvariantCulture));
 
-            if (preprocessJson == null)
+            if (selectJson == null)
             {
-                Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
+                Log.Error("[IGN_P] [Python] select failed -- see [Python ERROR] logs above.");
                 return null;
             }
 
-            List<string> uniqueLogs = PreprocessJsonParser.ExtractUniqueLogs(preprocessJson);
-            List<string> uniqueLogsAfterFiltering = PreprocessJsonParser.ExtractUniqueLogsAfterFiltering(preprocessJson);
+            List<string> uniqueLogs = PreprocessJsonParser.ExtractUniqueLogs(selectJson);
+            List<string> uniqueLogsAfterFiltering = PreprocessJsonParser.ExtractUniqueLogsAfterFiltering(selectJson);
 
             var result = new ChannelResult
             {
-                ShortLogs = PreprocessJsonParser.ExtractFinalLogPoolShort(preprocessJson),
-                FullLogs = PreprocessJsonParser.ExtractFinalLogPoolFull(preprocessJson),
-                Counts = PreprocessJsonParser.ExtractCounts(preprocessJson),
-                Visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson),
-                ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson),
+                ShortLogs = PreprocessJsonParser.ExtractFinalLogPoolShort(selectJson),
+                FullLogs = PreprocessJsonParser.ExtractFinalLogPoolFull(selectJson),
+                Counts = PreprocessJsonParser.ExtractCounts(selectJson),
+                Visibility = PreprocessJsonParser.ExtractVisibility(selectJson),
+                ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(selectJson),
             };
 
             if (UseCastBlock && !requestCount.HasValue)
@@ -238,7 +247,7 @@ namespace StoryRecognition.Generation
                 Log.Warning($"[IGN_P] [Python] Cast block built: {castBlock}");
             }
 
-            string selectionError = PreprocessJsonParser.ExtractError(preprocessJson);
+            string selectionError = PreprocessJsonParser.ExtractError(selectJson);
 
             if (selectionError != null)
             {
@@ -271,26 +280,26 @@ namespace StoryRecognition.Generation
                 return false;
             }
 
-            string preprocessJson = null;
+            string generateJson = null;
             string castBlockPath = UseCastBlock ? ModPaths.GeneratedCastBlockFilePath : null;
 
             if (pythonMode == PythonMode.GenerateFromLogs)
             {
-                preprocessJson = await SipportCli.GenerateFromLogsAsync(finalLogPoolPath, generationMode.Value, castBlockPath: castBlockPath);
+                generateJson = await SipportCli.GenerateFromLogsAsync(finalLogPoolPath, generationMode.Value, castBlockPath: castBlockPath);
             }
             else if (pythonMode == PythonMode.GenerateFromNarrative)
             {
-                preprocessJson = await SipportCli.GenerateFromNarrativeAsync(ModPaths.GeneratedNarrativeFilePath, generationMode.Value, castBlockPath: castBlockPath);
+                generateJson = await SipportCli.GenerateFromNarrativeAsync(ModPaths.GeneratedNarrativeFilePath, generationMode.Value, castBlockPath: castBlockPath);
             }
 
-            if (preprocessJson == null)
+            if (generateJson == null)
             {
-                Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
+                Log.Error("[IGN_P] [Python] generation failed -- see [Python ERROR] logs above.");
                 return false;
             }
 
-            string story = PreprocessJsonParser.ExtractStory(preprocessJson);
-            string error = PreprocessJsonParser.ExtractError(preprocessJson);
+            string story = PreprocessJsonParser.ExtractStory(generateJson);
+            string error = PreprocessJsonParser.ExtractError(generateJson);
 
             if (error != null)
             {
@@ -333,21 +342,21 @@ namespace StoryRecognition.Generation
                 return null;
             }
 
-            string preprocessJson = await SipportCli.ReferenceSiftingAsync(formattedLogFilePath, referenceFilePath: referenceFilePath, targetReferenceCount: targetReferenceCount);
+            string referenceJson = await SipportCli.ReferenceSiftingAsync(formattedLogFilePath, referenceFilePath: referenceFilePath, targetReferenceCount: targetReferenceCount);
 
-            if (preprocessJson == null)
+            if (referenceJson == null)
             {
-                Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
+                Log.Error("[IGN_P] [Python] reference sifting failed -- see [Python ERROR] logs above.");
                 return null;
             }
 
-            List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(preprocessJson);
+            List<Dictionary<string, object>> selectedPairs = PreprocessJsonParser.ExtractSelectedPairs(referenceJson);
 
             var result = new ChannelResult
             {
-                ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(preprocessJson),
-                Visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson),
-                Counts = PreprocessJsonParser.ExtractCounts(preprocessJson),
+                ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(referenceJson),
+                Visibility = PreprocessJsonParser.ExtractVisibility(referenceJson),
+                Counts = PreprocessJsonParser.ExtractCounts(referenceJson),
             };
 
             foreach (var pair in selectedPairs)
@@ -358,7 +367,7 @@ namespace StoryRecognition.Generation
             }
 
             // Debugging file
-            await WriteDictsToFileAsync(ModPaths.ReferenceSiftingDebugFilePath, selectedPairs);
+            await GeneralUtils.WriteDictsToFileAsync(ModPaths.ReferenceSiftingDebugFilePath, selectedPairs);
 
             // Non-debugging file
             // event_log_full + dialogue_log_full
