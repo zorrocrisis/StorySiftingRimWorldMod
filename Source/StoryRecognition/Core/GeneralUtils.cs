@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Verse;
 
 namespace StoryRecognition
 {
@@ -30,7 +29,7 @@ namespace StoryRecognition
 
             if (task.Exception != null)
             {
-                Log.Warning(task.Exception.ToString());
+                ModLog.Error("Files", task.Exception.ToString());
                 yield break;
             }
 

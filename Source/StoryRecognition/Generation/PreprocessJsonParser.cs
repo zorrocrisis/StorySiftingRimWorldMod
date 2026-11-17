@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Verse;
 
 namespace StoryRecognition.Generation
 {
@@ -110,11 +109,11 @@ namespace StoryRecognition.Generation
                 {
                     root = JsonReader.Parse(json) as Dictionary<string, object>;
                     if (root == null)
-                        Log.Error("[IGN_P] [JSON] sipport.exe output is not a JSON object.");
+                        ModLog.Error("JSON", "sipport.exe output is not a JSON object.");
                 }
                 catch (FormatException ex)
                 {
-                    Log.Error($"[IGN_P] [JSON] Could not parse sipport.exe output: {ex.Message}");
+                    ModLog.Error("JSON", $"Could not parse sipport.exe output: {ex.Message}");
                     root = null;
                 }
 
@@ -129,7 +128,7 @@ namespace StoryRecognition.Generation
             if (Root(json).TryGetValue(key, out value))
                 return true;
 
-            Log.Warning($"[IGN_P] [JSON] Field '{key}' missing from sipport.exe output.");
+            ModLog.Warn("JSON", $"Field '{key}' missing from sipport.exe output.");
             return false;
         }
 

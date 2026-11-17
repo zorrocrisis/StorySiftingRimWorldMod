@@ -40,13 +40,13 @@ namespace StoryRecognition
 
             if (!File.Exists(path))
             {
-                Log.Warning($"[IGN_P] [DialogueManager] Dialogue file not found: {path}");
+                ModLog.Warn("Dialogue", $"Dialogue file not found: {path}");
                 return;
             }
 
             string rawText = File.ReadAllText(path);
 
-            Log.Warning($"[IGN_P] [DialogueManager] Loading dialogue: {rawText}");
+            ModLog.Info("Dialogue", $"Loading dialogue: {rawText}");
 
             var regex = new Regex(
                 @"\\?""colonist\\?""\s*:\s*\\?""(?<colonist>.*?)\\?""\s*,\s*" +
@@ -75,7 +75,7 @@ namespace StoryRecognition
                         List<DialogueRecord> knowledge = GetAvailableUniqueDialogue(c);
                         foreach (var record in knowledge)
                         {
-                            Log.Warning($"[IGN_P] [DialogueManager] {c.Name} knows this: {record.EventSummary}");
+                            ModLog.Info("Dialogue", $"{c.Name} knows this: {record.EventSummary}");
                         }
 
                         break;
@@ -154,14 +154,14 @@ namespace StoryRecognition
                     List<DialogueRecord> availableDialoguelines = GetAvailableUniqueDialogue(mainTalker);
                     foreach (var line in availableDialoguelines)
                     {
-                        Log.Warning($"[IGN_P] [DialogueManager] {mainTalker.Name} has this line available: {line.EventSummary}");
+                        ModLog.Info("Dialogue", $"{mainTalker.Name} has this line available: {line.EventSummary}");
                     }
 
-                    Log.Warning($"[IGN_P] [DialogueManager] {mainTalker.Name} is talking to {mainListener.Name}: {formattedDialogueLine}");
+                    ModLog.Info("Dialogue", $"{mainTalker.Name} is talking to {mainListener.Name}: {formattedDialogueLine}");
 
                     foreach (DialogueRecord d in commonDialoguePool)
                     {
-                        Log.Warning($"[IGN_P] Common log pool contains: {d.EventSummary}");
+                        ModLog.Info("Dialogue", $"Common log pool contains: {d.EventSummary}");
                     }
 
                     return;
@@ -220,7 +220,7 @@ namespace StoryRecognition
             }
             else
             {
-                Log.Message(info);
+                ModLog.Info("Dialogue", info);
                 MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));
             }
 
@@ -269,7 +269,7 @@ namespace StoryRecognition
             }
             else if (originalDialogueLines.Empty())
             {
-                Log.Warning("OriginalDialogueLines is empty for pawn: {0}");
+                ModLog.Info("Dialogue", $"{sourcePawn.Name} has no unique lines left, sharing from the common pool.");
                 return ChooseRandomFromCommonPool(sourcePawn, targetPawn);
             }
             else
@@ -338,10 +338,10 @@ namespace StoryRecognition
                 Pawn pawn = PawnsFinder.AllMaps_Spawned.FirstOrDefault(p => p.ThingID == pawnId);
 
                 List<DialogueRecord> records = kvp.Value;
-                Log.Warning($"[IGN_P] [GossipTracker] Pawn {pawn.NameFullColored} knows {records.Count} dialogue records:");
+                ModLog.Print("Gossip", $"Pawn {pawn.NameFullColored} knows {records.Count} dialogue records:");
                 foreach (var record in records)
                 {
-                    Log.Warning($"[IGN_P] [GossipTracker]  - EventId: {record.EventId}, Summary: {record.EventSummary}, SourcePawnId: {record.SourcePawnId}, TickLearned: {record.TickLearned}");
+                    ModLog.Print("Gossip", $" - EventId: {record.EventId}, Summary: {record.EventSummary}, SourcePawnId: {record.SourcePawnId}, TickLearned: {record.TickLearned}");
                 }
             }
         }

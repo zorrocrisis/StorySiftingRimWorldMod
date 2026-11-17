@@ -152,7 +152,7 @@ namespace StoryRecognition.Generation
                 }
                 else
                 {
-                    Log.Warning("[StoryCast] Unknown actor id, left out of the cast: " + id);
+                    ModLog.Warn("Cast", "Unknown actor id, left out of the cast: " + id);
                     continue;
                 }
                 cast.Add(member);

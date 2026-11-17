@@ -41,7 +41,7 @@ namespace StoryRecognition.Patches
             }
             catch (Exception ex)
             {
-                Log.Message(ex);
+                ModLog.Warn("Events", $"Could not log a finished job: {ex}");
                 return;
             }
 

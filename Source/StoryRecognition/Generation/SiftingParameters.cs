@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
-using Verse;
 
 namespace StoryRecognition.Generation
 {
@@ -55,14 +54,14 @@ namespace StoryRecognition.Generation
             if (parameters.TryGetValue(TotalLogCountKey, out string totalText) &&
                 !int.TryParse(totalText, NumberStyles.Integer, CultureInfo.InvariantCulture, out total))
             {
-                Log.Warning($"[IGN_P] Invalid {TotalLogCountKey} '{totalText}', using {DefaultTotalLogCount}.");
+                ModLog.Warn("Parameters", $"Invalid {TotalLogCountKey} '{totalText}', using {DefaultTotalLogCount}.");
                 total = DefaultTotalLogCount;
             }
 
             if (parameters.TryGetValue(ReferenceShareKey, out string shareText) &&
                 !float.TryParse(shareText, NumberStyles.Float, CultureInfo.InvariantCulture, out share))
             {
-                Log.Warning($"[IGN_P] Invalid {ReferenceShareKey} '{shareText}', using {DefaultReferenceShare}.");
+                ModLog.Warn("Parameters", $"Invalid {ReferenceShareKey} '{shareText}', using {DefaultReferenceShare}.");
                 share = DefaultReferenceShare;
             }
 
@@ -73,7 +72,7 @@ namespace StoryRecognition.Generation
         {
             if (!File.Exists(filePath))
             {
-                Log.Warning($"[IGN_P] [PythonBridge] Sifting parameters file not found: {filePath}");
+                ModLog.Warn("Parameters", $"Sifting parameters file not found: {filePath}");
 
                 return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {

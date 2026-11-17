@@ -83,6 +83,7 @@
     <Compile Include="Core\GeneralUtils.cs" />
     <Compile Include="Core\MainEventLogGatherer.cs" />
     <Compile Include="Core\ModConfig.cs" />
+    <Compile Include="Core\ModLog.cs" />
     <Compile Include="Core\ModPaths.cs" />
     <Compile Include="Dialogue\DialogueManager.cs" />
     <Compile Include="Dialogue\DialogueUtils.cs" />

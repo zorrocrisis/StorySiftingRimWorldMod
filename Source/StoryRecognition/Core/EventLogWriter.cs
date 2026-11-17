@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
-using Verse;
 
 namespace StoryRecognition
 {
@@ -94,7 +93,7 @@ namespace StoryRecognition
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
                         if (failingPaths.Add(path))
-                            Log.Warning($"[IGN_P] [EventLog] Could not write {path}, will keep retrying: {ex.Message}");
+                            ModLog.Warn("EventLog", $"Could not write {path}, will keep retrying: {ex.Message}");
                     }
                 }
             }

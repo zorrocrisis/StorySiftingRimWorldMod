@@ -78,6 +78,19 @@ namespace StoryRecognition
         /// <summary>Pilot study: minutes of play before the "story support beginning" message.</summary>
         public static readonly int PilotSessionMinutes = 10;
 
+        // --- Logging ---------------------------------------------------------
+
+        /// <summary>Progress and timing messages (ModLog.Info). Warnings and errors always show.</summary>
+        public static readonly bool VerboseLogging = true;
+
+        /// <summary>
+        /// Echo every line sipport.exe prints to the RimWorld log. Off by default: it's the
+        /// biggest source of log lines (stdout is one large JSON line per command, and its
+        /// debug copies are saved next to the logs anyway). A failed command's stderr is
+        /// still included in its error.
+        /// </summary>
+        public static readonly bool EchoPythonOutput = false;
+
         // --- Demo ------------------------------------------------------------
 
         /// <summary>Stop the player from speeding time beyond Normal, so event pacing stays consistent.</summary>

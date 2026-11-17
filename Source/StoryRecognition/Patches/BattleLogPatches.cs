@@ -87,7 +87,7 @@ namespace StoryRecognition.Patches
             }
             else
             {
-                Log.Warning("[IGN_P] SOMETHING WENT WRONG! ANIMAL SOLO LOG MOST LIKELY");
+                ModLog.Info("Events", $"Battle log entry {entry.LogID} has no participants (likely an animal on its own), not logged.");
             }
         }
     }

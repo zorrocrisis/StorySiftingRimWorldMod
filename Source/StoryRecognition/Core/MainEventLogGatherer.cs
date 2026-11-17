@@ -256,7 +256,7 @@ namespace StoryRecognition
 
             if (parts.Length< 2)
             {
-                Log.Warning($"[MainEventLogGatherer] Unexpected load ID format (no underscore): {uniqueLoadID}");
+                ModLog.Warn("Events", $"Unexpected load ID format (no underscore): {uniqueLoadID}");
                 return uniqueLoadID;
             }
 

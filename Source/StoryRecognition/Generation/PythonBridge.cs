@@ -80,7 +80,7 @@ namespace StoryRecognition.Generation
                 yield return null;
 
             if (task.Exception != null)
-                Log.Warning(task.Exception.ToString());
+                ModLog.Error("Python", task.Exception.ToString());
         }
 
         /// <summary>
@@ -127,10 +127,10 @@ namespace StoryRecognition.Generation
             }
             catch (Exception ex)
             {
-                Log.Warning($"[IGN_P] Python calling failed: {ex}");
+                ModLog.Error("Python", $"{pythonMode} failed: {ex}");
             }
 
-            Log.Warning($"[IGN_P] Took {Time.time - startingTime}");
+            ModLog.Info("Python", $"{pythonMode} took {Time.time - startingTime:F2}s");
         }
 
         private async Task RunFullDemoAsync(string rawLogFilePath)
@@ -150,7 +150,7 @@ namespace StoryRecognition.Generation
 
             if (preprocessJson == null)
             {
-                Log.Error("[IGN_P] [Python] preprocess failed -- see [Python ERROR] logs above.");
+                ModLog.Error("Python", "preprocess failed -- see the sipport error above.");
                 return;
             }
 
@@ -158,11 +158,11 @@ namespace StoryRecognition.Generation
             Dictionary<string, int> counts = PreprocessJsonParser.ExtractCounts(preprocessJson);
             Dictionary<string, string> visibility = PreprocessJsonParser.ExtractVisibility(preprocessJson);
 
-            Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs");
+            ModLog.Info("Python", $"{uniqueLogs.Count} unique logs");
 
             await SiftingOutputWriter.WriteUniqueLogsToFiles(uniqueLogs, uniqueLogs, counts, visibility);
 
-            Log.Message($"[IGN_P] [Python] Wrote unique logs to files.");
+            ModLog.Info("Python", $"Wrote unique logs to files.");
         }
 
         /// <summary>A sifting channel's selected logs, plus what's needed to write them out.</summary>
@@ -217,7 +217,7 @@ namespace StoryRecognition.Generation
 
             if (selectJson == null)
             {
-                Log.Error("[IGN_P] [Python] select failed -- see [Python ERROR] logs above.");
+                ModLog.Error("Python", "select failed -- see the sipport error above.");
                 return null;
             }
 
@@ -238,17 +238,17 @@ namespace StoryRecognition.Generation
                 // Create cast list for final log pool, if available
                 string castBlock = CastBuilder.BuildCastBlock(result.FullLogs);
                 await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
-                Log.Warning($"[IGN_P] [Python] Cast block built: {castBlock}");
+                ModLog.Info("Python", $"Cast block built: {castBlock}");
             }
 
             string selectionError = PreprocessJsonParser.ExtractError(selectJson);
 
             if (selectionError != null)
             {
-                Log.Warning($"[IGN_P] [Python] Selection returned no pool: {selectionError}");
+                ModLog.Warn("Python", $"Selection returned no pool: {selectionError}");
             }
 
-            Log.Message($"[IGN_P] [Python] {uniqueLogs.Count} unique logs, {uniqueLogsAfterFiltering.Count} after filtering, " +
+            ModLog.Info("Python", $"{uniqueLogs.Count} unique logs, {uniqueLogsAfterFiltering.Count} after filtering, " +
                         $"{result.ShortLogs.Count} in final pool.");
 
             await SiftingOutputWriter.WriteUniqueLogsToFiles(uniqueLogs, uniqueLogsAfterFiltering, result.Counts, result.Visibility);
@@ -261,7 +261,7 @@ namespace StoryRecognition.Generation
                 await SiftingOutputWriter.WriteFinalFullLogsToFiles(result.FullLogs, result.ShortToFull, result.Counts, result.Visibility, ModPaths.SiftedFullLogsFilePath);
             }
 
-            Log.Message($"[IGN_P] [Python] Wrote unique and final logs to files.");
+            ModLog.Info("Python", $"Wrote unique and final logs to files.");
             return result;
         }
 
@@ -270,7 +270,7 @@ namespace StoryRecognition.Generation
         {
             if (generationMode == null)
             {
-                Log.Error("[IGN_P] [Python] Generation mode not specified.");
+                ModLog.Error("Python", "Generation mode not specified.");
                 return false;
             }
 
@@ -288,7 +288,7 @@ namespace StoryRecognition.Generation
 
             if (generateJson == null)
             {
-                Log.Error("[IGN_P] [Python] generation failed -- see [Python ERROR] logs above.");
+                ModLog.Error("Python", "generation failed -- see the sipport error above.");
                 return false;
             }
 
@@ -297,11 +297,11 @@ namespace StoryRecognition.Generation
 
             if (error != null)
             {
-                Log.Warning($"[IGN_P] [Python] Story generation failed: {error}");
+                ModLog.Error("Python", $"Story generation failed: {error}");
             }
             else
             {
-                Log.Message($"[IGN_P] Generated story ({story.Length} chars).");
+                ModLog.Info("Python", $"Generated story ({story.Length} chars).");
             }
 
             if (generationMode == GenerationMode.Dialogue)
@@ -313,7 +313,7 @@ namespace StoryRecognition.Generation
                 await GeneralUtils.WriteToFileAsync(ModPaths.GeneratedNarrativeFilePath, story);
             }
 
-            Log.Message($"[IGN_P] [Python] Wrote narrative content.");
+            ModLog.Info("Python", $"Wrote narrative content.");
             return error == null;
         }
 
@@ -326,13 +326,13 @@ namespace StoryRecognition.Generation
         {
             if (referenceFilePath == null)
             {
-                Log.Error("[IGN_P] [Python] Reference file path not specified.");
+                ModLog.Error("Python", "Reference file path not specified.");
                 return null;
             }
 
             if (targetReferenceCount < 0)
             {
-                Log.Error("[IGN_P] [Python] Target reference count cannot be < 0.");
+                ModLog.Error("Python", "Target reference count cannot be < 0.");
                 return null;
             }
 
@@ -340,7 +340,7 @@ namespace StoryRecognition.Generation
 
             if (referenceJson == null)
             {
-                Log.Error("[IGN_P] [Python] reference sifting failed -- see [Python ERROR] logs above.");
+                ModLog.Error("Python", "reference sifting failed -- see the sipport error above.");
                 return null;
             }
 
@@ -398,7 +398,7 @@ namespace StoryRecognition.Generation
             pipelineRunning = false;
 
             if (task.Exception != null)
-                Log.Warning(task.Exception.ToString());
+                ModLog.Error("Pipeline", task.Exception.ToString());
         }
 
         /// <summary>
@@ -419,7 +419,7 @@ namespace StoryRecognition.Generation
             // Logs how long the step that just finished took, and starts timing the next one
             void StepDone(string step)
             {
-                Log.Message($"[IGN_P] [Pipeline] {step} took {stepTimer.Elapsed.TotalSeconds:F2}s");
+                ModLog.Info("Pipeline", $"{step} took {stepTimer.Elapsed.TotalSeconds:F2}s");
                 stepTimer.Restart();
             }
 
@@ -440,11 +440,11 @@ namespace StoryRecognition.Generation
                 int anomalyRequest = total;
                 int referencePairRequest = referenceQuota > 0 ? referenceQuota * 2 + 2 : 0;
 
-                Log.Message($"[IGN_P] [Pipeline] Target: {total} logs, {referenceQuota} from the reference channel. " +
+                ModLog.Info("Pipeline", $"Target: {total} logs, {referenceQuota} from the reference channel. " +
                             $"Requesting {anomalyRequest} anomaly logs and {referencePairRequest} reference pairs.");
 
                 // 1. Anomaly channel (also formats the raw event log, which the reference channel reads)
-                Log.Message("[IGN_P] [Pipeline] 1/5 Anomaly channel...");
+                ModLog.Info("Pipeline", "1/5 Anomaly channel...");
                 ChannelResult anomaly = await RunPreprocessAndSelectAsync(ModPaths.LogFilePath, requestCount: anomalyRequest);
                 if (anomaly == null)
                 {
@@ -455,7 +455,7 @@ namespace StoryRecognition.Generation
                 // 2. Reference channel
                 StepDone("1/5 Anomaly channel");
 
-                Log.Message("[IGN_P] [Pipeline] 2/5 Reference channel...");
+                ModLog.Info("Pipeline", "2/5 Reference channel...");
                 ChannelResult reference = new ChannelResult();
 
                 if (referencePairRequest > 0 && HasLines(ModPaths.DialogueLogsFilePath))
@@ -469,7 +469,7 @@ namespace StoryRecognition.Generation
                 }
                 else if (referencePairRequest > 0)
                 {
-                    Log.Warning("[IGN_P] [Pipeline] No dialogue logs yet, the anomaly channel will fill the whole pool.");
+                    ModLog.Warn("Pipeline", "No dialogue logs yet, the anomaly channel will fill the whole pool.");
                 }
 
                 StepDone("2/5 Reference channel");
@@ -487,7 +487,7 @@ namespace StoryRecognition.Generation
                     ComposeFinalPool(reference.Pairs, RankByAnomaly(anomaly), total, referenceQuota);
 
                 int composedCount = referenceLogs.Count + anomalyLogs.Count;
-                Log.Message($"[IGN_P] [Pipeline] Final pool: {referenceLogs.Count} reference + {anomalyLogs.Count} anomaly = {composedCount} logs.");
+                ModLog.Info("Pipeline", $"Final pool: {referenceLogs.Count} reference + {anomalyLogs.Count} anomaly = {composedCount} logs.");
 
                 if (composedCount == 0)
                 {
@@ -497,7 +497,7 @@ namespace StoryRecognition.Generation
 
                 if (composedCount < total)
                 {
-                    Log.Warning($"[IGN_P] [Pipeline] Only {composedCount} distinct logs available, fewer than total_log_count ({total}).");
+                    ModLog.Warn("Pipeline", $"Only {composedCount} distinct logs available, fewer than total_log_count ({total}).");
                 }
 
                 await SiftingOutputWriter.WriteFinalFullLogsToFiles(referenceLogs, reference.ShortToFull, reference.Counts, reference.Visibility, ModPaths.ReferenceSiftingFullLogsFilePath);
@@ -508,13 +508,13 @@ namespace StoryRecognition.Generation
                 {
                     string castBlock = CastBuilder.BuildCastBlock(referenceLogs.Concat(anomalyLogs).ToList());
                     await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
-                    Log.Warning($"[IGN_P] [Pipeline] Cast block built: {castBlock}");
+                    ModLog.Info("Pipeline", $"Cast block built: {castBlock}");
                 }
 
                 StepDone("Composing the final pool");
 
                 // 3. Merge both channels: sort by time, keep descriptions
-                Log.Message("[IGN_P] [Pipeline] 3/5 Merging sifting channels...");
+                ModLog.Info("Pipeline", "3/5 Merging sifting channels...");
                 await Task.Run(() => SiftingChannelsUtils.SiftLogs(
                     ModPaths.ReferenceSiftingFullLogsFilePath,
                     ModPaths.SiftedFullLogsFilePath,
@@ -524,13 +524,13 @@ namespace StoryRecognition.Generation
                 int mergedCount = File.ReadAllLines(ModPaths.SiftingChannelsShortLogsFilePath).Count(l => !string.IsNullOrWhiteSpace(l));
                 if (mergedCount != composedCount)
                 {
-                    Log.Warning($"[IGN_P] [Pipeline] Merge produced {mergedCount} logs, expected {composedCount}.");
+                    ModLog.Warn("Pipeline", $"Merge produced {mergedCount} logs, expected {composedCount}.");
                 }
 
                 StepDone("3/5 Merge");
 
                 // 4. Narrative from the merged logs
-                Log.Message("[IGN_P] [Pipeline] 4/5 Generating narrative...");
+                ModLog.Info("Pipeline", "4/5 Generating narrative...");
                 if (!await RunGenerationAsync(ModPaths.SiftingChannelsShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Narrative))
                 {
                     FailPipeline("narrative generation");
@@ -540,7 +540,7 @@ namespace StoryRecognition.Generation
                 StepDone("4/5 Narrative generation");
 
                 // 5. Dialogue from the narrative
-                Log.Message("[IGN_P] [Pipeline] 5/5 Generating dialogue...");
+                ModLog.Info("Pipeline", "5/5 Generating dialogue...");
                 if (!await RunGenerationAsync(ModPaths.GeneratedNarrativeFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue))
                 {
                     FailPipeline("dialogue generation");
@@ -553,12 +553,12 @@ namespace StoryRecognition.Generation
             }
             catch (Exception ex)
             {
-                Log.Warning($"[IGN_P] [Pipeline] Failed: {ex}");
+                ModLog.Error("Pipeline", $"Failed: {ex}");
                 Messages.Message("[IGN_P] Story pipeline failed, see the log.", MessageTypeDefOf.NegativeEvent, historical: false);
             }
             finally
             {
-                Log.Warning($"[IGN_P] [Pipeline] Total time: {totalTimer.Elapsed.TotalSeconds:F2}s");
+                ModLog.Info("Pipeline", $"Total time: {totalTimer.Elapsed.TotalSeconds:F2}s");
             }
         }
 
@@ -666,7 +666,7 @@ namespace StoryRecognition.Generation
 
         private static void FailPipeline(string step)
         {
-            Log.Error($"[IGN_P] [Pipeline] Stopped: {step} failed.");
+            ModLog.Error("Pipeline", $"Stopped: {step} failed.");
             Messages.Message($"[IGN_P] Story pipeline stopped: {step} failed.", MessageTypeDefOf.NegativeEvent, historical: false);
         }
 
@@ -687,13 +687,13 @@ namespace StoryRecognition.Generation
             pythonProcess.OutputDataReceived += (sender, args) =>
             {
                 if (!string.IsNullOrEmpty(args.Data))
-                    Log.Warning("[IGN_P] [Python] " + args.Data);
+                    ModLog.PythonOutput(args.Data, isStderr: false);
             };
 
             pythonProcess.ErrorDataReceived += (sender, args) =>
             {
                 if (!string.IsNullOrEmpty(args.Data))
-                    Log.Warning("[IGN_P] [Python ERROR] " + args.Data);
+                    ModLog.PythonOutput(args.Data, isStderr: true);
             };
 
             pythonProcess.Start();

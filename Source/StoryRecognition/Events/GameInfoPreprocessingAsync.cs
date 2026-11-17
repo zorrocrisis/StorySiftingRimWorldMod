@@ -32,7 +32,7 @@ namespace StoryRecognition.Events
         public async Task<(List<LogEvent>, string)> GetLogEventsAsync(string filePath)
         {
 
-            Log.Warning("[IGN_P] GetLogEventsAsync");
+            ModLog.Info("Events", "Formatting event logs...");
 
             // Create directories for formatted output files
             Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.FormattedEventLogsFilePath));
@@ -45,7 +45,7 @@ namespace StoryRecognition.Events
             // Get the log events as class instances
             List<LogEvent> logEvents = await Task.Run(() => BuildEvents(formattedLines));
 
-            Log.Warning("[IGN_P] Finished processing log events.");
+            ModLog.Info("Events", "Finished formatting event logs.");
 
             return (logEvents, ModPaths.FormattedEventLogsFilePath);
         }
@@ -96,7 +96,7 @@ namespace StoryRecognition.Events
                         // file is itself a malformed continuation fragment
                         if (tempLines.Count == 0)
                         {
-                            Log.Warning($"[IGN_P][FormatLines] Continuation line found with no preceding entry to attach to, keeping as-is: {temp}");
+                            ModLog.Warn("Events", $"Continuation line found with no preceding entry to attach to, keeping as-is: {temp}");
                         }
                         else
                         {
@@ -144,7 +144,7 @@ namespace StoryRecognition.Events
                     // leaving corrupt null entries in the returned list.
                     if (currentLogEvent == null)
                     {
-                        Log.Warning($"[IGN_P][BuildEvents] Line did not match expected LogEvent format, skipping: {line}");
+                        ModLog.Warn("Events", $"Line did not match expected LogEvent format, skipping: {line}");
                         continue;
                     }
 
@@ -152,8 +152,7 @@ namespace StoryRecognition.Events
                 }
                 catch (Exception ex)
                 {
-                    Log.Warning(line);
-                    Log.Warning(ex.ToString());
+                    ModLog.Warn("Events", $"Could not parse line, skipping: {line}\n{ex}");
                 }
             }
 

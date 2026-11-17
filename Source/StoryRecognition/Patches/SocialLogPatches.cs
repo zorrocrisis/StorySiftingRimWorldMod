@@ -33,7 +33,7 @@ namespace StoryRecognition.Patches
                 }
                 else
                 {
-                    Log.Warning("[IGN_P] SOMETHING WENT WRONG! SOCIAL LOG");
+                    ModLog.Info("Events", $"Social log entry {entry.LogID} has no participants, not logged.");
                 }
             }
         }

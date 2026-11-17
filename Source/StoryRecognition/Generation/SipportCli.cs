@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
-using Verse;
 
 namespace StoryRecognition.Generation
 {
@@ -26,8 +25,6 @@ namespace StoryRecognition.Generation
         /// </summary>
         public static Task<string> PreprocessAsync(string logFilePath)
         {
-            Log.Warning("[IGN_P] Ran Python preprocess");
-
             var args = new StringBuilder("preprocess");
             args.Append($" --full-log \"{logFilePath}\"");
 
@@ -142,6 +139,8 @@ namespace StoryRecognition.Generation
         /// </summary>
         private static async Task<string> RunAsync(string arguments, string commandName)
         {
+            ModLog.Info("Python", $"Running {commandName}...");
+
             using (var process = new Process { StartInfo = CreateStartInfo(arguments) })
             {
                 var stdout = new StringBuilder();
@@ -153,7 +152,7 @@ namespace StoryRecognition.Generation
                     if (!string.IsNullOrEmpty(e.Data))
                     {
                         lock (stdout) stdout.AppendLine(e.Data);
-                        Log.Warning("[IGN_P] [Python] " + e.Data);
+                        ModLog.PythonOutput(e.Data, isStderr: false);
                     }
                 };
 
@@ -162,7 +161,7 @@ namespace StoryRecognition.Generation
                     if (!string.IsNullOrEmpty(e.Data))
                     {
                         lock (stderr) stderr.AppendLine(e.Data);
-                        Log.Warning("[IGN_P] [Python ERROR] " + e.Data);
+                        ModLog.PythonOutput(e.Data, isStderr: true);
                     }
                 };
 
@@ -181,7 +180,7 @@ namespace StoryRecognition.Generation
 
                 if (finished != exitTcs.Task)
                 {
-                    Log.Error($"[IGN_P] [Python] {commandName} did not finish within {ModConfig.SipportTimeout.TotalMinutes:0.#} min, killing it.");
+                    ModLog.Error("Python", $"{commandName} did not finish within {ModConfig.SipportTimeout.TotalMinutes:0.#} min, killing it.");
                     try
                     {
                         if (!process.HasExited)
@@ -189,7 +188,7 @@ namespace StoryRecognition.Generation
                     }
                     catch (Exception ex)
                     {
-                        Log.Warning($"[IGN_P] [Python] Could not kill {commandName}: {ex.Message}");
+                        ModLog.Warn("Python", $"Could not kill {commandName}: {ex.Message}");
                     }
                     return null;
                 }
@@ -201,7 +200,7 @@ namespace StoryRecognition.Generation
 
                 if (process.ExitCode != 0)
                 {
-                    Log.Error($"[IGN_P] [Python] {commandName} exited with code {process.ExitCode}: {stderr}");
+                    ModLog.Error("Python", $"{commandName} exited with code {process.ExitCode}: {stderr}");
                     return null;
                 }
 
