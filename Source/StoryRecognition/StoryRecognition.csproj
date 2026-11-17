@@ -79,6 +79,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Core\CoroutineRunner.cs" />
+    <Compile Include="Core\EventLogWriter.cs" />
     <Compile Include="Core\GeneralUtils.cs" />
     <Compile Include="Core\MainEventLogGatherer.cs" />
     <Compile Include="Core\ModConfig.cs" />

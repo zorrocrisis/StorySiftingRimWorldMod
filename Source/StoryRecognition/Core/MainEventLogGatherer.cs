@@ -78,6 +78,7 @@ namespace StoryRecognition
 
         public override void FixedUpdate()
         {
+            EventLogWriter.FlushIfDue();
             Support10MinuteSession();
         }
 
@@ -273,6 +274,10 @@ namespace StoryRecognition
         private void SetupFilePaths()
         {
 
+            // Write out the previous session's lines first: in a fixed test folder the
+            // new session clears the same log file below
+            EventLogWriter.Flush();
+
             // Define path for file which stores all events
             string date = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
 
@@ -330,27 +335,13 @@ namespace StoryRecognition
         /// 
         #region
 
-        /// <summary>Prepends the V./NV. visibility prefix (if enabled) and queues the log line to be appended to the current session's log file.</summary>
+        /// <summary>Prepends the V./NV. visibility prefix (if enabled) and buffers the line for the session's log file (or <paramref name="filePath"/>).</summary>
         public static void LogTagProcessingAndStoring(string log, bool isVisible, string filePath = "")
         {
             if (ModConfig.EnableVisibilityTags)
                 log = (isVisible ? "V._" : "NV._") + log;
 
-            if(filePath == "")
-            {
-                StoreLogInFileAsync(log, ModPaths.LogFilePath);
-            }
-            else
-            {
-                StoreLogInFileAsync(log, filePath);
-            }
-        }
-
-        /// <summary>Fire-and-forget append of a single log line via the shared CoroutineRunner.</summary>
-        private static void StoreLogInFileAsync(string info, string _logFilePath)
-        {
-            CoroutineRunner.Instance.StartCoroutine(GeneralUtils.WriteToFileCoroutine(_logFilePath, info + "\n"));
-
+            EventLogWriter.AppendLine(filePath == "" ? ModPaths.LogFilePath : filePath, log);
         }
         #endregion
 

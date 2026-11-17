@@ -20,23 +20,6 @@ namespace StoryRecognition
 
         private static readonly SemaphoreSlim fileSemaphore = new SemaphoreSlim(1, 1);
 
-        /// <summary>Coroutine wrapper for AppendToFileAsync, so it can be started via CoroutineRunner from non-async call sites.</summary>
-        public static IEnumerator WriteToFileCoroutine(string path, string content)
-        {
-            if (!File.Exists(path))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-            }
-
-            Task task = WriteToFileAsync(path, content);
-
-            while (!task.IsCompleted)
-                yield return null;
-
-            if (task.Exception != null)
-                Log.Warning(task.Exception.ToString());
-        }
-
         /// <summary>Coroutine wrapper for ReadFileAsync, so it can be started via CoroutineRunner from non-async call sites.</summary>
         public static IEnumerator ReadFileCoroutine(string path, Action<List<string>> onComplete = null)
         {

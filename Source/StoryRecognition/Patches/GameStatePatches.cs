@@ -5,13 +5,16 @@ using static StoryRecognition.MainEventLogGatherer;
 namespace StoryRecognition.Patches
 {
     /// <summary>
-    /// Resets map-loaded state when returning to the main menu.
+    /// Flushes the event logs and resets map-loaded state when returning to the main menu.
     /// </summary>
     [HarmonyPatch(typeof(GenScene), nameof(GenScene.GoToMainMenu))]
     public static class GenScene_Post_GoToMainMenu_Patch
     {
         static void Postfix()
         {
+            // Don't lose the last buffered event lines of this game
+            EventLogWriter.Flush();
+
             // Map has been unloaded <-> went back to main menu
             if(IsMapLoaded == true)
             {

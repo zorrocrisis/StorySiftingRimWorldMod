@@ -95,6 +95,9 @@ namespace StoryRecognition.Generation
             string referenceFilePath = null,
             int? targetReferenceCount = null)
         {
+            // Event lines are buffered in memory; make sure the logs on disk are complete
+            EventLogWriter.Flush();
+
             float startingTime = Time.time;
 
             try
@@ -407,6 +410,9 @@ namespace StoryRecognition.Generation
         /// </summary>
         public async Task RunStoryPipelineAsync()
         {
+            // Event lines are buffered in memory; make sure the logs on disk are complete
+            EventLogWriter.Flush();
+
             Stopwatch totalTimer = Stopwatch.StartNew();
             Stopwatch stepTimer = Stopwatch.StartNew();
 
