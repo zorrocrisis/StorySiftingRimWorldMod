@@ -56,7 +56,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(Battle), nameof(Battle.Add))]
     public static class Battle_Post_Add_Patch
     {
-        static bool Prepare() => LogConfig.EnableBattleLogs;
+        static bool Prepare() => ModConfig.EnableBattleLogs;
 
         static void Postfix(LogEntry entry, Battle __instance)
         {

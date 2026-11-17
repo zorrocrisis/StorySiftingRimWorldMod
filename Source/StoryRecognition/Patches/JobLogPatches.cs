@@ -10,7 +10,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob))]
     public static class Pawn_JobTracker_Post_EndCurrentJob_Patch
     {
-        static bool Prepare() => LogConfig.EnableJobLogs;
+        static bool Prepare() => ModConfig.EnableJobLogs;
 
         static void Prefix(Pawn_JobTracker __instance)
         {

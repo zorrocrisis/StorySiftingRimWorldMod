@@ -10,7 +10,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(PlayLog), nameof(PlayLog.Add))]
     public static class PlayLog_Post_Add_Patch
     {
-        static bool Prepare() => LogConfig.EnableSocialLogs;
+        static bool Prepare() => ModConfig.EnableSocialLogs;
 
         static void Postfix(LogEntry entry)
         {

@@ -11,7 +11,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(Archive), nameof(Archive.Add))]
     public static class Archive_Post_Add_Patch
     {
-        static bool Prepare() => LogConfig.EnableArchiveLogs;
+        static bool Prepare() => ModConfig.EnableArchiveLogs;
 
         static void Postfix(IArchivable archivable)
         {

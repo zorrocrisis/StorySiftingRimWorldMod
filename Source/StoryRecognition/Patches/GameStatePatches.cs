@@ -27,7 +27,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(TickManager), nameof(TickManager.CurTimeSpeed), MethodType.Setter)]
     public static class TickManager_CurTimeSpeed_Cap_Patch
     {
-        static bool Prepare() => LogConfig.CapTimeSpeed;
+        static bool Prepare() => ModConfig.CapTimeSpeed;
 
         static void Postfix(TickManager __instance)
         {

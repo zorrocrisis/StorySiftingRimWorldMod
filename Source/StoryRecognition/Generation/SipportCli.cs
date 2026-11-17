@@ -116,12 +116,6 @@ namespace StoryRecognition.Generation
         private static string ToCliValue(GenerationMode mode) =>
             mode == GenerationMode.Dialogue ? "dialogue" : "narrative";
 
-        /// <summary>
-        /// How long a single sipport.exe command may run before it's killed and treated as
-        /// failed, so a hung process (e.g. a stalled LLM request) can't block the pipeline.
-        /// </summary>
-        public static TimeSpan ProcessTimeout = TimeSpan.FromMinutes(5);
-
         /// <summary>Process settings shared by every sipport.exe launch.</summary>
         internal static ProcessStartInfo CreateStartInfo(string arguments)
         {
@@ -183,11 +177,11 @@ namespace StoryRecognition.Generation
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
 
-                Task finished = await Task.WhenAny(exitTcs.Task, Task.Delay(ProcessTimeout));
+                Task finished = await Task.WhenAny(exitTcs.Task, Task.Delay(ModConfig.SipportTimeout));
 
                 if (finished != exitTcs.Task)
                 {
-                    Log.Error($"[IGN_P] [Python] {commandName} did not finish within {ProcessTimeout.TotalMinutes:0.#} min, killing it.");
+                    Log.Error($"[IGN_P] [Python] {commandName} did not finish within {ModConfig.SipportTimeout.TotalMinutes:0.#} min, killing it.");
                     try
                     {
                         if (!process.HasExited)

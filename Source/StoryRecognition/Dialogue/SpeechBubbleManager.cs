@@ -12,10 +12,6 @@ namespace StoryRecognition
     // class name, so moving it would make older saves log a "Could not find class" error.
     public class SpeechBubbleManager : GameComponent
     {
-        /// </summary>
-        /// <summary>Master switch; wire this to a mod setting or toggle later.</summary>
-        public static bool Enabled = true;
-
         // --- Tuning ---
         private const float MaxTextWidth = 200f;
         private const float Padding = 6f;
@@ -73,7 +69,7 @@ namespace StoryRecognition
         /// 
         public void ShowBubble(Pawn pawn, string text, int delayTicks = 0)
         {
-            if (!Enabled || pawn == null || string.IsNullOrWhiteSpace(text)) return;
+            if (!ModConfig.ShowSpeechBubbles || pawn == null || string.IsNullOrWhiteSpace(text)) return;
 
             int start = Find.TickManager.TicksGame + delayTicks;
             foreach (Bubble existing in bubbles)

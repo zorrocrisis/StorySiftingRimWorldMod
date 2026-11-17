@@ -1,7 +1,4 @@
-﻿
-#define SEPARATE_DIALOGUE_SIFT
-
-using RimWorld;
+﻿using RimWorld;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -217,12 +214,15 @@ namespace StoryRecognition
             // Log the main speaker's dialogue line
             string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
 
-#if SEPARATE_DIALOGUE_SIFT
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: ModPaths.DialogueLogsFilePath);
-#else 
-            Log.Message(info);
-            MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));
-#endif
+            if (ModConfig.SeparateDialogueSift)
+            {
+                MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position), filePath: ModPaths.DialogueLogsFilePath);
+            }
+            else
+            {
+                Log.Message(info);
+                MainEventLogGatherer.LogTagProcessingAndStoring(info, MainEventLogGatherer.IsOnScreen(mainSpeaker.Position));
+            }
 
             // Log the reply from the listener as well, for completeness
             info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainListener.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainListener.Name.ToStringShort}, {mainSpeaker.Name.ToStringShort}_FullInfo_{mainListener.Name.ToStringShort} responded with '{dialogueRecord.Reply}'";

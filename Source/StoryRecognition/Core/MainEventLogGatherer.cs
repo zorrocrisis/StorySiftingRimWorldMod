@@ -1,13 +1,4 @@
-﻿
-// Event log toggles live in LogConfig.cs
-#define ENABLE_VISIBILITY_TAGS
-
-// ENABLE DEMO HERE
-// #define ENABLE_DEMO
-#define ENABLE_DEMO_TESTING
-#define ENABLE_SUPPORT
-#define ENABLE_SIFTING_CHANNELS_TESTING
-
+﻿// Build variants and dev switches (demo, support, event logs...) live in ModConfig.cs
 
 using HugsLib;
 using RimWorld;
@@ -32,7 +23,6 @@ namespace StoryRecognition
 
         // #2 Pilot Study auxiliary variables
         static float startingTimeInSeconds = 0; 
-        static int playTimeInMinutes = 10;
         static bool hasAskedForNarrative = false;
 
         // Python bridge
@@ -42,10 +32,9 @@ namespace StoryRecognition
         DialogueManager dialogueManager;
         SpeechBubbleManager speechBubbleManager;
 
-#if ENABLE_SUPPORT
-        private const int DialogueCheckIntervalTicks = 15 * 60; // 1 second = 60 ticks, so 15 seconds = 900 ticks
+        // Story support: next tick at which proximity dialogue is tried
         private int nextDialogueCheck = 0;
-#endif 
+
         public override string ModIdentifier => "StoryRecognition";
 
 
@@ -74,23 +63,16 @@ namespace StoryRecognition
             }
 
             // Needed to define name for battle after it has finished
-            if (LogConfig.EnableBattleLogs)
+            if (ModConfig.EnableBattleLogs)
                 BattleTracker.CheckBattleEnd();
-
-#if ENABLE_SUPPORT
-            //if (currentTick % DialogueCheckIntervalTicks == 0)
-            //    dialogueManager.TryTriggerProximityDialogue();
-
 
             // Not using Time.time because it still runs when the game is paused,
             // which can lead to multiple dialogues being triggered in a row when the player unpauses.
-            if (Find.TickManager.TicksGame >= nextDialogueCheck)
+            if (ModConfig.EnableSupport && Find.TickManager.TicksGame >= nextDialogueCheck)
             {
                 dialogueManager.TryTriggerProximityDialogue();
-                nextDialogueCheck = Find.TickManager.TicksGame + DialogueCheckIntervalTicks;
+                nextDialogueCheck = Find.TickManager.TicksGame + ModConfig.DialogueCheckIntervalTicks;
             }
-
-#endif
         }
 
 
@@ -119,70 +101,76 @@ namespace StoryRecognition
             void Bind(KeyCode key, string message, Action run) =>
                 bindings.Add(key, new KeyBinding { Message = message, Run = run });
 
-#if ENABLE_DEMO
-            // Dendrogram explorer (Python) for demo purposes
-            Bind(KeyCode.F8, "F8 pressed, calling dendrogram explorer...",
-                () => RunPython(ModPaths.LogFilePath, PythonMode.FullDemo));
-#endif
-#if ENABLE_DEMO_TESTING
-            // Anomaly channel (AC)
-            Bind(KeyCode.F9, "F9 pressed, selecting and processing...",
-                () => RunPython(ModPaths.LogFilePath, PythonMode.PreprocessAndSelect));
+            if (ModConfig.EnableDemo)
+            {
+                // Dendrogram explorer (Python) for demo purposes
+                Bind(KeyCode.F8, "F8 pressed, calling dendrogram explorer...",
+                    () => RunPython(ModPaths.LogFilePath, PythonMode.FullDemo));
+            }
 
-            // Preprocess and select on the dialogue logs only
-            Bind(KeyCode.F10, "F10 pressed, selecting and preprocessing dialogue only...",
-                () => RunPython(ModPaths.DialogueLogsFilePath, PythonMode.PreprocessAndSelect));
+            if (ModConfig.EnableDemoTesting)
+            {
+                // Anomaly channel (AC)
+                Bind(KeyCode.F9, "F9 pressed, selecting and processing...",
+                    () => RunPython(ModPaths.LogFilePath, PythonMode.PreprocessAndSelect));
 
-            // Reference channel (RC). Pair count comes from total_log_count/reference_share
-            // in sifting_parameters.txt
-            Bind(KeyCode.X, "X pressed, running the reference sifting channel...",
-                () => CoroutineRunner.Instance.StartCoroutine(
-                    pythonBridge.StartPythonCoroutine(
-                        ModPaths.FormattedEventLogsFilePath,
-                        PythonMode.ReferenceSifting,
-                        referenceFilePath: ModPaths.DialogueLogsFilePath)));
+                // Preprocess and select on the dialogue logs only
+                Bind(KeyCode.F10, "F10 pressed, selecting and preprocessing dialogue only...",
+                    () => RunPython(ModPaths.DialogueLogsFilePath, PythonMode.PreprocessAndSelect));
 
-            // Merge both channels
-            Bind(KeyCode.B, "B pressed, merging only...",
-                () => CoroutineRunner.Instance.StartCoroutine(
-                    SiftingChannelsUtils.SiftLogsCoroutine(
-                        ModPaths.ReferenceSiftingFullLogsFilePath,
-                        ModPaths.SiftedFullLogsFilePath,
-                        ModPaths.SiftingChannelsShortLogsFilePath,
-                        SiftingChannelsUtils.SortOrder.OldestFirst)));
+                // Reference channel (RC). Pair count comes from total_log_count/reference_share
+                // in sifting_parameters.txt
+                Bind(KeyCode.X, "X pressed, running the reference sifting channel...",
+                    () => CoroutineRunner.Instance.StartCoroutine(
+                        pythonBridge.StartPythonCoroutine(
+                            ModPaths.FormattedEventLogsFilePath,
+                            PythonMode.ReferenceSifting,
+                            referenceFilePath: ModPaths.DialogueLogsFilePath)));
 
-            // Narrative from the merged logs
-            Bind(KeyCode.N, "N narrative...",
-                () => RunPython(ModPaths.SiftingChannelsShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Narrative));
+                // Merge both channels
+                Bind(KeyCode.B, "B pressed, merging only...",
+                    () => CoroutineRunner.Instance.StartCoroutine(
+                        SiftingChannelsUtils.SiftLogsCoroutine(
+                            ModPaths.ReferenceSiftingFullLogsFilePath,
+                            ModPaths.SiftedFullLogsFilePath,
+                            ModPaths.SiftingChannelsShortLogsFilePath,
+                            SiftingChannelsUtils.SortOrder.OldestFirst)));
 
-            // Dialogue from the generated narrative
-            Bind(KeyCode.M, "M dialogue from narrative...",
-                () => RunPython(ModPaths.GeneratedNarrativeFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
-#endif
-#if ENABLE_SUPPORT
-            // Whole story pipeline in one go: anomaly + reference channels -> merge -> narrative -> dialogue
-            // (same as F9, X, B, N, M in order). Channel sizes come from sifting_parameters.txt.
-            Bind(KeyCode.F1, "F1 pressed, running the story pipeline...",
-                () => CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine()));
+                // Narrative from the merged logs
+                Bind(KeyCode.N, "N narrative...",
+                    () => RunPython(ModPaths.SiftingChannelsShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Narrative));
 
-            Bind(KeyCode.LeftControl, "LeftControl pressed, generating narrative from logs...",
-                () => RunPython(ModPaths.SiftedShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Narrative));
+                // Dialogue from the generated narrative
+                Bind(KeyCode.M, "M dialogue from narrative...",
+                    () => RunPython(ModPaths.GeneratedNarrativeFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
+            }
 
-            Bind(KeyCode.LeftAlt, "LeftAlt pressed, generating dialogue from logs...",
-                () => RunPython(ModPaths.SiftedShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Dialogue));
+            if (ModConfig.EnableSupport)
+            {
+                // Whole story pipeline in one go: anomaly + reference channels -> merge -> narrative -> dialogue
+                // (same as F9, X, B, N, M in order). Channel sizes come from sifting_parameters.txt.
+                Bind(KeyCode.F1, "F1 pressed, running the story pipeline...",
+                    () => CoroutineRunner.Instance.StartCoroutine(pythonBridge.StartStoryPipelineCoroutine()));
 
-            Bind(KeyCode.P, "P pressed, generating dialogue from narrative...",
-                () => RunPython(ModPaths.FormattedEventLogsFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
+                Bind(KeyCode.LeftControl, "LeftControl pressed, generating narrative from logs...",
+                    () => RunPython(ModPaths.SiftedShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Narrative));
 
-            // Parse the dialogue lines into the in-memory cache once, right after they're
-            // written to disk. DialogueManager.TryShowDialogue (proximity trigger, etc.) then
-            // just reads from memory, no per-call file I/O.
-            Bind(KeyCode.L, "L pressed, loading dialogue...",
-                () => dialogueManager.LoadDialogueFromFile(ModPaths.GeneratedDialogueFilePath));
+                Bind(KeyCode.LeftAlt, "LeftAlt pressed, generating dialogue from logs...",
+                    () => RunPython(ModPaths.SiftedShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Dialogue));
 
-            Bind(KeyCode.K, "K pressed, showing available dialogue...",
-                () => Current.Game.GetComponent<DialogueManager>().PrintAllKnowledge());
-#endif
+                Bind(KeyCode.P, "P pressed, generating dialogue from narrative...",
+                    () => RunPython(ModPaths.FormattedEventLogsFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
+
+                // Parse the dialogue lines into the in-memory cache once, right after they're
+                // written to disk. DialogueManager.TryShowDialogue (proximity trigger, etc.) then
+                // just reads from memory, no per-call file I/O.
+                Bind(KeyCode.L, "L pressed, loading dialogue...",
+                    () => dialogueManager.LoadDialogueFromFile(ModPaths.GeneratedDialogueFilePath));
+
+                Bind(KeyCode.K, "K pressed, showing available dialogue...",
+                    () => Current.Game.GetComponent<DialogueManager>().PrintAllKnowledge());
+            }
+
             return bindings;
         }
 
@@ -218,10 +206,10 @@ namespace StoryRecognition
             if (hasAskedForNarrative == false)
             {
                 float elapsedTimeInSeconds = Time.time - startingTimeInSeconds;
-                if (elapsedTimeInSeconds >= playTimeInMinutes * 60)
+                if (elapsedTimeInSeconds >= ModConfig.PilotSessionMinutes * 60)
                 {
                     hasAskedForNarrative = true;
-                    Messages.Message(new Message($"[IGN_P] {playTimeInMinutes} minutes have passed, story support beginning...",
+                    Messages.Message(new Message($"[IGN_P] {ModConfig.PilotSessionMinutes} minutes have passed, story support beginning...",
                                             MessageTypeDefOf.NegativeHealthEvent));
                   
                 }
@@ -288,20 +276,20 @@ namespace StoryRecognition
             // Define path for file which stores all events
             string date = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
 
-#if ENABLE_DEMO
-                ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, $"DEMOLogs", date));
-#else
-
-#if ENABLE_SIFTING_CHANNELS_TESTING
-            //ModPaths.SetLoggingFolder("C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC_OLD");
-            ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date));
-
-
-#else
-            ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, $"SipportLogs", date));
-#endif
-
-#endif
+            if (ModConfig.EnableDemo)
+            {
+                ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, "DEMOLogs", date));
+            }
+            else if (ModConfig.EnableSiftingChannelsTesting)
+            {
+                // Uncomment to run on a fixed test scenario instead of a new dated folder
+                //ModPaths.SetLoggingFolder("C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC_OLD");
+                ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, "SipportLogs", date));
+            }
+            else
+            {
+                ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, "SipportLogs", date));
+            }
 
             // Create a directory for the event logs
             Directory.CreateDirectory(ModPaths.LoggingFolder);
@@ -345,11 +333,9 @@ namespace StoryRecognition
         /// <summary>Prepends the V./NV. visibility prefix (if enabled) and queues the log line to be appended to the current session's log file.</summary>
         public static void LogTagProcessingAndStoring(string log, bool isVisible, string filePath = "")
         {
-#if ENABLE_VISIBILITY_TAGS
-            string visibilityTag = isVisible ? "V._" : "NV._";
+            if (ModConfig.EnableVisibilityTags)
+                log = (isVisible ? "V._" : "NV._") + log;
 
-            log = visibilityTag + log;
-#endif
             if(filePath == "")
             {
                 StoreLogInFileAsync(log, ModPaths.LogFilePath);

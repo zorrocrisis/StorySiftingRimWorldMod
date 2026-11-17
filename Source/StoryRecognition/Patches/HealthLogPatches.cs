@@ -9,7 +9,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(HediffSet), nameof(HediffSet.AddDirect))]
     public static class HediffSet_Post_AddHediff_Patch
     {
-        static bool Prepare() => LogConfig.EnableHealthLogs;
+        static bool Prepare() => ModConfig.EnableHealthLogs;
 
         static void Postfix(HediffSet __instance)
         {
@@ -79,7 +79,7 @@ namespace StoryRecognition.Patches
     [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.RemoveHediff))]
     public static class Pawn_HealthTracker_Post_RemoveHediff_Patch
     {
-        static bool Prepare() => LogConfig.EnableHealthLogs;
+        static bool Prepare() => ModConfig.EnableHealthLogs;
 
         static void Postfix(Hediff hediff)
         {

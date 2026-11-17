@@ -41,15 +41,6 @@ namespace StoryRecognition.Generation
     /// </remarks>
     public class PythonBridge
     {
-        // Build a cast block (who's who in the final log pool) after selection and pass it
-        // to story generation. Increases memory usage and execution time, but allows for
-        // more accurate character representation in generated stories.
-        private static readonly bool UseCastBlock = true;
-
-        // After selection, also write the final log pool as full logs (sifted_full_logs.txt),
-        // the input for the reference sifting / sifting channels steps.
-        private static readonly bool UseReferenceSifting = true;
-
         // Long-running demo process (dendrogram explorer), stopped on quit
         private Process pythonProcess;
 
@@ -239,7 +230,7 @@ namespace StoryRecognition.Generation
                 ShortToFull = PreprocessJsonParser.ExtractShortToFullLogDict(selectJson),
             };
 
-            if (UseCastBlock && !requestCount.HasValue)
+            if (ModConfig.UseCastBlock && !requestCount.HasValue)
             {
                 // Create cast list for final log pool, if available
                 string castBlock = CastBuilder.BuildCastBlock(result.FullLogs);
@@ -262,7 +253,7 @@ namespace StoryRecognition.Generation
             // Write the final (chronologically-ordered) log pool -- description only, one per line
             await SiftingOutputWriter.WriteFinalLogsToFiles(result.ShortLogs, result.Counts, result.Visibility);
 
-            if (UseReferenceSifting && !requestCount.HasValue)
+            if (ModConfig.UseReferenceSifting && !requestCount.HasValue)
             {
                 await SiftingOutputWriter.WriteFinalFullLogsToFiles(result.FullLogs, result.ShortToFull, result.Counts, result.Visibility, ModPaths.SiftedFullLogsFilePath);
             }
@@ -281,7 +272,7 @@ namespace StoryRecognition.Generation
             }
 
             string generateJson = null;
-            string castBlockPath = UseCastBlock ? ModPaths.GeneratedCastBlockFilePath : null;
+            string castBlockPath = ModConfig.UseCastBlock ? ModPaths.GeneratedCastBlockFilePath : null;
 
             if (pythonMode == PythonMode.GenerateFromLogs)
             {
@@ -507,7 +498,7 @@ namespace StoryRecognition.Generation
                 await SiftingOutputWriter.WriteFinalFullLogsToFiles(anomalyLogs, anomaly.ShortToFull, anomaly.Counts, anomaly.Visibility, ModPaths.SiftedFullLogsFilePath);
 
                 // The cast block covers the characters of the whole final pool
-                if (UseCastBlock)
+                if (ModConfig.UseCastBlock)
                 {
                     string castBlock = CastBuilder.BuildCastBlock(referenceLogs.Concat(anomalyLogs).ToList());
                     await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
