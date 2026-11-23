@@ -1,8 +1,8 @@
 ﻿using RimWorld;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Verse;
 using StoryRecognition.Dialogue;
 
@@ -14,9 +14,13 @@ namespace StoryRecognition
     {
         private const int delaySecondsResponse = 2; // Delay for the listener's generic response in seconds
         private readonly string[] genericUtterances;
-        private readonly List<DialogueRecord> commonDialoguePool = new List<DialogueRecord>();
+        private List<DialogueRecord> commonDialoguePool = new List<DialogueRecord>();
         private Dictionary<string, List<DialogueRecord>> uniqueDialogueLines = new Dictionary<string, List<DialogueRecord>>();
         private SpeechBubbleManager speechBubbleManager;
+
+        // Saving: RimWorld can't save a dictionary of lists, so the unique lines are saved
+        // as one flat list (each record knows its owner) and regrouped on load
+        private List<DialogueRecord> savedUniqueLines;
 
         public DialogueManager(Game game)
         {
@@ -29,9 +33,46 @@ namespace StoryRecognition
             this.speechBubbleManager = speechBubbleManager;
         }
 
+        /// <summary>Saves who knows which lines, and the common pool, with the game.</summary>
+        public override void ExposeData()
+        {
+            base.ExposeData();
+
+            if (Scribe.mode == LoadSaveMode.Saving)
+            {
+                savedUniqueLines = new List<DialogueRecord>();
+                foreach (var kvp in uniqueDialogueLines)
+                {
+                    foreach (DialogueRecord record in kvp.Value)
+                    {
+                        record.OwnerPawnId = kvp.Key;
+                        savedUniqueLines.Add(record);
+                    }
+                }
+            }
+
+            Scribe_Collections.Look(ref savedUniqueLines, "uniqueDialogueLines", LookMode.Deep);
+            Scribe_Collections.Look(ref commonDialoguePool, "commonDialoguePool", LookMode.Deep);
+
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                // Saves from before dialogue was saved have neither list
+                uniqueDialogueLines = (savedUniqueLines ?? new List<DialogueRecord>())
+                    .Where(r => r?.OwnerPawnId != null)
+                    .GroupBy(r => r.OwnerPawnId)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                commonDialoguePool = commonDialoguePool ?? new List<DialogueRecord>();
+                commonDialoguePool.RemoveAll(r => r == null);
+            }
+
+            if (Scribe.mode == LoadSaveMode.Saving || Scribe.mode == LoadSaveMode.PostLoadInit)
+                savedUniqueLines = null;
+        }
+
         /// <summary>
-        /// Parses a dialogue file of the form [{"colonist":"...","line":"..."}]  into the
-        /// in-memory cache, replacing whatever was cached before. Call this once, right
+        /// Loads generated_dialogue.txt (see <see cref="DialogueFile"/>) into the in-memory
+        /// cache, replacing the colonists' unique lines cached before. Call this once, right
         /// after the narrative pipeline writes the file — not from input handlers.
         /// </summary>
         public void LoadDialogueFromFile(string path)
@@ -44,44 +85,39 @@ namespace StoryRecognition
                 return;
             }
 
-            string rawText = File.ReadAllText(path);
-
-            ModLog.Info("Dialogue", $"Loading dialogue: {rawText}");
-
-            var regex = new Regex(
-                @"\\?""colonist\\?""\s*:\s*\\?""(?<colonist>.*?)\\?""\s*,\s*" +
-                @"\\?""line\\?""\s*:\s*\\?""(?<line>.*?)\\?""\s*,\s*" +
-                @"\\?""reported\\?""\s*:\s*\\?""(?<reported>.*?)\\?""\s*,\s*" +
-                @"\\?""reply\\?""\s*:\s*\\?""(?<reply>.*?)\\?""",
-                RegexOptions.Singleline);
-
-            foreach (Match match in regex.Matches(rawText))
+            List<DialogueEntry> entries;
+            try
             {
-                string colonist = match.Groups["colonist"].Value;
-                string line = match.Groups["line"].Value;
-                string reported = match.Groups["reported"].Value;
-                string reply = match.Groups["reply"].Value;
-
-                // Add dialogue as a witnessed event to the gossip tracker, so it can be propagated to other pawns
-                foreach (Pawn c in Find.ColonistBar.GetColonistsInOrder())
-                {
-                    if (c.Name.ToStringFull == colonist)
-                    {
-
-                        RecordDialogue(c, Find.UniqueIDsManager.GetNextLogID().ToString(), line, reported, reply);
-
-
-                        // DEBUGGING --- WIP -- DELETE
-                        List<DialogueRecord> knowledge = GetAvailableUniqueDialogue(c);
-                        foreach (var record in knowledge)
-                        {
-                            ModLog.Info("Dialogue", $"{c.Name} knows this: {record.EventSummary}");
-                        }
-
-                        break;
-                    }
-                }
+                entries = DialogueFile.Parse(File.ReadAllText(path));
             }
+            catch (FormatException ex)
+            {
+                ModLog.Error("Dialogue", $"Could not read {path}: {ex.Message}");
+                return;
+            }
+
+            List<Pawn> colonists = Find.ColonistBar.GetColonistsInOrder();
+            int loaded = 0;
+
+            foreach (DialogueEntry entry in entries)
+            {
+                // The LLM writes full names; accept the short name too, ignoring case
+                Pawn colonist = colonists.FirstOrDefault(c =>
+                    string.Equals(c.Name?.ToStringFull, entry.Colonist, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(c.Name?.ToStringShort, entry.Colonist, StringComparison.OrdinalIgnoreCase));
+
+                if (colonist == null)
+                {
+                    ModLog.Warn("Dialogue", $"No colonist named '{entry.Colonist}', line skipped: {entry.Line}");
+                    continue;
+                }
+
+                // Becomes a witnessed event for the gossip tracker, so it can spread to other pawns
+                RecordDialogue(colonist, Find.UniqueIDsManager.GetNextLogID().ToString(), entry.Line, entry.Reported, entry.Reply);
+                loaded++;
+            }
+
+            ModLog.Info("Dialogue", $"Loaded {loaded} of {entries.Count} dialogue lines from {path}.");
         }
 
         /// <summary>Whether pawn has an unconsumed dialogue line waiting — cheap check for proximity scans.</summary>
@@ -127,43 +163,27 @@ namespace StoryRecognition
                         continue; // No available dialogue lines to share, skip to the next pair
                     }
 
-                    // Format the dialogue line by replacing the placeholder with the listener's name
-                    string formattedDialogueLine = availableDialogueline.EventSummary.Replace("[N]", mainListener.Name.ToStringShort);
-                    string formattedReply = availableDialogueline.Reply.Replace("[N]", mainTalker.Name.ToStringShort);
-                    availableDialogueline.EventSummary = formattedDialogueLine; // Update the EventSummary to the formatted version for logging
-                    availableDialogueline.Reply = formattedReply; // Update the Reply to the formatted version for logging
+                    // Fill in the names on a copy: the stored record keeps its "[N]" placeholders,
+                    // so a line told again (from the common pool) names its new listener
+                    DialogueRecord spoken = availableDialogueline.Copy();
+                    spoken.EventSummary = (spoken.EventSummary ?? "").Replace("[N]", mainListener.Name.ToStringShort);
+                    spoken.Reply = (spoken.Reply ?? "").Replace("[N]", mainTalker.Name.ToStringShort);
 
-                    // Show the dialogue and the listener's generic response, and propagate the dialogue to the common log pool
-                    ShowDialogueAndReply(mainTalker, mainListener, availableDialogueline);
+                    // Show the dialogue and the listener's generic response
+                    ShowDialogueAndReply(mainTalker, mainListener, spoken);
 
-                    // If the dialogue line is not reported speech (if it is unique dialogue),
+                    // A unique line is said once: drop it from the talker's lines and let its
+                    // reported version spread through the common pool
                     if (!availableDialogueline.IsReportedSpeech)
                     {
-                        // Remove it from the talker's cache
-                        GetAvailableUniqueDialogue(mainTalker).RemoveAt(0);
-
-                        // Propagate the dialogue to the common log pool
+                        GetAvailableUniqueDialogue(mainTalker).Remove(availableDialogueline);
                         PropagateToCommonLogPool(mainTalker, mainListener, availableDialogueline);
                     }
 
                     // Make sure the dialogue also becomes a part of the logs
-                    LogDialogue(mainTalker, mainListener, availableDialogueline);
+                    LogDialogue(mainTalker, mainListener, spoken);
 
-
-                    // DEBUG -- WIP -- DELETE THIS LATER
-                    List<DialogueRecord> availableDialoguelines = GetAvailableUniqueDialogue(mainTalker);
-                    foreach (var line in availableDialoguelines)
-                    {
-                        ModLog.Info("Dialogue", $"{mainTalker.Name} has this line available: {line.EventSummary}");
-                    }
-
-                    ModLog.Info("Dialogue", $"{mainTalker.Name} is talking to {mainListener.Name}: {formattedDialogueLine}");
-
-                    foreach (DialogueRecord d in commonDialoguePool)
-                    {
-                        ModLog.Info("Dialogue", $"Common log pool contains: {d.EventSummary}");
-                    }
-
+                    ModLog.Info("Dialogue", $"{mainTalker.Name.ToStringShort} told {mainListener.Name.ToStringShort}: {spoken.EventSummary}");
                     return;
                 }
             }
@@ -335,10 +355,13 @@ namespace StoryRecognition
             foreach (var kvp in uniqueDialogueLines)
             {
                 string pawnId = kvp.Key;
-                Pawn pawn = PawnsFinder.AllMaps_Spawned.FirstOrDefault(p => p.ThingID == pawnId);
+
+                // Not only spawned pawns: a colonist away in a caravan (or dead) still has lines
+                Pawn pawn = PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead.FirstOrDefault(p => p.ThingID == pawnId);
+                string who = pawn?.Name?.ToStringShort ?? pawnId;
 
                 List<DialogueRecord> records = kvp.Value;
-                ModLog.Print("Gossip", $"Pawn {pawn.NameFullColored} knows {records.Count} dialogue records:");
+                ModLog.Print("Gossip", $"Pawn {who} knows {records.Count} dialogue records:");
                 foreach (var record in records)
                 {
                     ModLog.Print("Gossip", $" - EventId: {record.EventId}, Summary: {record.EventSummary}, SourcePawnId: {record.SourcePawnId}, TickLearned: {record.TickLearned}");

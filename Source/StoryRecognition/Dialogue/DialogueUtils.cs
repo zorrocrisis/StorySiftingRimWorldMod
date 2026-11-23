@@ -13,6 +13,10 @@ namespace StoryRecognition.Dialogue
         public string Reply;
         public string TargetPawnId;   // who the speech was directed to
         public bool IsReportedSpeech; // true if this was reported speech, false if it was witnessed directly
+        public string OwnerPawnId;    // whose unique line this is (only used when saving)
+
+        /// <summary>A copy to fill names into, leaving this record's "[N]" placeholders intact.</summary>
+        public DialogueRecord Copy() => (DialogueRecord)MemberwiseClone();
 
         public void ExposeData()
         {
@@ -20,6 +24,11 @@ namespace StoryRecognition.Dialogue
             Scribe_Values.Look(ref EventSummary, "eventSummary");
             Scribe_Values.Look(ref SourcePawnId, "sourcePawnId");
             Scribe_Values.Look(ref TickLearned, "tickLearned");
+            Scribe_Values.Look(ref ReportedVersion, "reportedVersion");
+            Scribe_Values.Look(ref Reply, "reply");
+            Scribe_Values.Look(ref TargetPawnId, "targetPawnId");
+            Scribe_Values.Look(ref IsReportedSpeech, "isReportedSpeech");
+            Scribe_Values.Look(ref OwnerPawnId, "ownerPawnId");
         }
     }
 

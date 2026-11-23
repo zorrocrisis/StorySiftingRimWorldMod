@@ -88,6 +88,7 @@
     <Compile Include="Core\ModConfig.cs" />
     <Compile Include="Core\ModLog.cs" />
     <Compile Include="Core\ModPaths.cs" />
+    <Compile Include="Dialogue\DialogueFile.cs" />
     <Compile Include="Dialogue\DialogueManager.cs" />
     <Compile Include="Dialogue\DialogueUtils.cs" />
     <Compile Include="Dialogue\SpeechBubbleManager.cs" />
