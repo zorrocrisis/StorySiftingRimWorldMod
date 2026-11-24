@@ -101,6 +101,7 @@
     <Compile Include="Generation\JsonReader.cs" />
     <Compile Include="Generation\PreprocessJsonParser.cs" />
     <Compile Include="Generation\PythonBridge.cs" />
+    <Compile Include="Generation\PythonBridge.Pipeline.cs" />
     <Compile Include="Generation\SiftingOutputWriter.cs" />
     <Compile Include="Generation\SiftingParameters.cs" />
     <Compile Include="Generation\SipportCli.cs" />
