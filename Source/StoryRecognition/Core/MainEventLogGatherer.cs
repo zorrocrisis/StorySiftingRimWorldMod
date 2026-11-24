@@ -3,8 +3,10 @@
 using HugsLib;
 using RimWorld;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
 using StoryRecognition.Events;
@@ -130,12 +132,7 @@ namespace StoryRecognition
 
                 // Merge both channels
                 Bind(KeyCode.B, "B pressed, merging only...",
-                    () => CoroutineRunner.Instance.StartCoroutine(
-                        SiftingChannelsUtils.SiftLogsCoroutine(
-                            ModPaths.ReferenceSiftingFullLogsFilePath,
-                            ModPaths.SiftedFullLogsFilePath,
-                            ModPaths.SiftingChannelsShortLogsFilePath,
-                            SiftingChannelsUtils.SortOrder.OldestFirst)));
+                    () => CoroutineRunner.Instance.StartCoroutine(MergeChannelsCoroutine()));
 
                 // Narrative from the merged logs
                 Bind(KeyCode.N, "N narrative...",
@@ -159,9 +156,6 @@ namespace StoryRecognition
                 Bind(KeyCode.LeftAlt, "LeftAlt pressed, generating dialogue from logs...",
                     () => RunPython(ModPaths.SiftedShortLogsFilePath, PythonMode.GenerateFromLogs, GenerationMode.Dialogue));
 
-                Bind(KeyCode.P, "P pressed, generating dialogue from narrative...",
-                    () => RunPython(ModPaths.FormattedEventLogsFilePath, PythonMode.GenerateFromNarrative, GenerationMode.Dialogue));
-
                 // Parse the dialogue lines into the in-memory cache once, right after they're
                 // written to disk. DialogueManager.TryShowDialogue (proximity trigger, etc.) then
                 // just reads from memory, no per-call file I/O.
@@ -173,6 +167,27 @@ namespace StoryRecognition
             }
 
             return bindings;
+        }
+
+        /// <summary>
+        /// B key: merges both channels' outputs on a background thread, the same way the F1
+        /// pipeline does, and waits for it without blocking the game.
+        /// </summary>
+        private static IEnumerator MergeChannelsCoroutine()
+        {
+            Task merge = Task.Run(() => SiftingChannelsUtils.SiftLogs(
+                ModPaths.ReferenceSiftingFullLogsFilePath,
+                ModPaths.SiftedFullLogsFilePath,
+                ModPaths.SiftingChannelsShortLogsFilePath,
+                SiftingChannelsUtils.SortOrder.OldestFirst));
+
+            while (!merge.IsCompleted)
+                yield return null;
+
+            if (merge.Exception != null)
+                ModLog.Error("Merge", $"Merging the sifting channels failed: {merge.Exception.GetBaseException().Message}");
+            else
+                ModLog.Info("Merge", $"Merged into {ModPaths.SiftingChannelsShortLogsFilePath}");
         }
 
         private void RunPython(string filePath, PythonMode mode, GenerationMode? generationMode = null) =>

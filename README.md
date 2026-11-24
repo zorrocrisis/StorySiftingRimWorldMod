@@ -87,7 +87,6 @@ Press these during a game. Which groups exist depends on the flags in `ModConfig
 | K | Print what each colonist knows (unique dialogue lines) to the log | `EnableSupport` |
 | Left Ctrl | Narrative from `sifted_short_logs.txt` | `EnableSupport` |
 | Left Alt | Dialogue from `sifted_short_logs.txt` | `EnableSupport` |
-| P | Dialogue from the generated narrative (currently the same as M) | `EnableSupport` |
 | F9 | Anomaly channel only | `EnableDemoTesting` |
 | F10 | Anomaly channel selection over the dialogue logs only | `EnableDemoTesting` |
 | X | Reference channel only | `EnableDemoTesting` |
