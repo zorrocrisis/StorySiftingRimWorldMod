@@ -33,7 +33,16 @@ namespace StoryRecognition.Patches
                 pawnName = $"A(n) {affectedPawn.Label}";           
             }
 
-            // Verification to ensure we don't get the "LabelNoCount on Corpse while Bugged" bug
+            // A target corpse with no pawn inside ("bugged", e.g. a predator's prey that was
+            // eaten or destroyed mid-job) makes RimWorld log "LabelNoCount on Corpse while Bugged"
+            // as soon as the job report asks for its label. That's a logged error, not an
+            // exception, so the try/catch below can't stop it: skip the job before asking.
+            if (HasBuggedCorpseTarget(__instance.curJob))
+            {
+                ModLog.Info("Events", $"Job {__instance.curJob.def.defName} of {pawnName} targets an empty corpse, not logged.");
+                return;
+            }
+
             try
             {
                 string report = ShortenPawnLabels(__instance.curJob.GetReport(affectedPawn), __instance.curJob);
@@ -87,6 +96,30 @@ namespace StoryRecognition.Patches
                         yield return pawn;
                 }
             }
+        }
+
+        /// <summary>True if any of the job's targets is a corpse with no pawn inside.</summary>
+        private static bool HasBuggedCorpseTarget(Job job)
+        {
+            foreach (LocalTargetInfo target in new[] { job.targetA, job.targetB, job.targetC })
+            {
+                if (target.Thing is Corpse corpse && corpse.Bugged)
+                    return true;
+            }
+
+            foreach (List<LocalTargetInfo> queue in new[] { job.targetQueueA, job.targetQueueB })
+            {
+                if (queue == null)
+                    continue;
+
+                foreach (LocalTargetInfo target in queue)
+                {
+                    if (target.Thing is Corpse corpse && corpse.Bugged)
+                        return true;
+                }
+            }
+
+            return false;
         }
 
         private static Pawn AsPawn(Thing thing) => thing as Pawn ?? (thing as Corpse)?.InnerPawn;

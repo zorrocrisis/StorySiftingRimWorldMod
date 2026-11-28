@@ -33,6 +33,12 @@ namespace StoryRecognition.Patches
                 {
                     timerStarted = false;
 
+                    // RimWorld merges battles that overlap: the tracked battle's entries move to
+                    // the absorbing battle and its own list is emptied. Follow the merge so the
+                    // summary names the battle that actually holds the fight.
+                    while (battleRef.AbsorbedBy != null)
+                        battleRef = battleRef.AbsorbedBy;
+
                     // Everyone who took part, across all of the battle's entries
                     List<Thing> participants = battleRef.Entries
                         .SelectMany(e => e.GetConcerns())
@@ -48,8 +54,17 @@ namespace StoryRecognition.Patches
                         ? DescribeSides(participants)
                         : battleRef.GetName();
 
-                    string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_Battle: {battleName}";
-                    LogTagProcessingAndStoring(battleInfo, IsOnScreen(battlePosition));
+                    // A summary with no participants can't be parsed (the Actors field is
+                    // empty) and says nothing; the battle's own entries were logged already.
+                    if (participatingThingsIDsList.Count > 0)
+                    {
+                        string battleInfo = $"CL_Timestamp_{battleStartTimestamp}_Location_{battlePosition}_ID_B{ExtractLoadIdSuffix(battleRef.GetUniqueLoadID())}_Actors_{participatingThingsIDsList.Join()}_FullInfo_Battle: {battleName}";
+                        LogTagProcessingAndStoring(battleInfo, IsOnScreen(battlePosition));
+                    }
+                    else
+                    {
+                        ModLog.Info("Events", $"Battle {battleRef.GetUniqueLoadID()} has no participants left, summary not logged.");
+                    }
 
                    // Reset auxiliary variables
                     lastBattleEntryTimestamp = 0;

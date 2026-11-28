@@ -48,6 +48,22 @@ namespace StoryRecognition
 
         }
 
+        /// <summary>
+        /// Back on the main menu: write out the finished session and forget its folder, so a new
+        /// game's first events (logged before MapLoaded) are held for the new session instead of
+        /// landing in the previous one.
+        /// </summary>
+        public override void SceneLoaded(UnityEngine.SceneManagement.Scene scene)
+        {
+            base.SceneLoaded(scene);
+
+            if (GenScene.InEntryScene)
+            {
+                EventLogWriter.Flush();
+                ModPaths.SetLoggingFolder(null);
+            }
+        }
+
         public override void Tick(int currentTick)
         {
             base.Tick(currentTick);
@@ -225,7 +241,7 @@ namespace StoryRecognition
                 if (elapsedTimeInSeconds >= ModConfig.PilotSessionMinutes * 60)
                 {
                     hasAskedForNarrative = true;
-                    Messages.Message(new Message($"[IGN_P] {ModConfig.PilotSessionMinutes} minutes have passed, story support beginning...",
+                    Messages.Message(new Message($"[IGN_P] {ModConfig.PilotSessionMinutes} minutes have passed...",
                                             MessageTypeDefOf.NegativeHealthEvent));
                   
                 }
@@ -316,6 +332,9 @@ namespace StoryRecognition
             Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.LogFilePath));
             System.IO.File.WriteAllText(ModPaths.LogFilePath, "");  // Creates an empty file
 
+            // Events logged before the folder existed (new game: the scenario's start) go first
+            WritePendingLines();
+
             // Characters bios
             Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.CharactersBiosFilePath));
             string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
@@ -350,13 +369,41 @@ namespace StoryRecognition
         /// 
         #region
 
+        // Event lines logged before this session's folder exists. A new game logs events (e.g. the
+        // scenario's intro letter in Scenario.PostGameStart) before MapLoaded runs SetupFilePaths;
+        // they're held here and written into the session's log as soon as it's created.
+        private static readonly object pendingLock = new object();
+        private static readonly List<string> pendingLines = new List<string>();
+
         /// <summary>Prepends the V./NV. visibility prefix (if enabled) and buffers the line for the session's log file (or <paramref name="filePath"/>).</summary>
         public static void LogTagProcessingAndStoring(string log, bool isVisible, string filePath = "")
         {
             if (ModConfig.EnableVisibilityTags)
                 log = (isVisible ? "V._" : "NV._") + log;
 
+            if (filePath == "" && ModPaths.LoggingFolder == null)
+            {
+                lock (pendingLock)
+                    pendingLines.Add(log);
+                return;
+            }
+
             EventLogWriter.AppendLine(filePath == "" ? ModPaths.LogFilePath : filePath, log);
+        }
+
+        /// <summary>Writes the lines held while no session folder existed into the session's event log.</summary>
+        private static void WritePendingLines()
+        {
+            lock (pendingLock)
+            {
+                foreach (string line in pendingLines)
+                    EventLogWriter.AppendLine(ModPaths.LogFilePath, line);
+
+                if (pendingLines.Count > 0)
+                    ModLog.Info("Logs", $"Wrote {pendingLines.Count} line(s) logged before the session folder existed.");
+
+                pendingLines.Clear();
+            }
         }
         #endregion
 
