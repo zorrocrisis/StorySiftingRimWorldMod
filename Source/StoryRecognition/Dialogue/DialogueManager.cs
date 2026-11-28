@@ -231,8 +231,13 @@ namespace StoryRecognition
 
         private void LogDialogue(Pawn mainSpeaker, Pawn mainListener, DialogueRecord dialogueRecord)
         {
+            // Dialogue logs use the same clock as every event log (TicksAbs, absolute ticks), so the merge step's
+            // time sort and any recency window place dialogue correctly among events. TicksGame (ticks since the
+            // colony started) is offset from it by the game's start tick.
+            int timestamp = Find.TickManager.TicksAbs;
+
             // Log the main speaker's dialogue line
-            string info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
+            string info = $"SL_Timestamp_{timestamp}_Location_{mainSpeaker.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainSpeaker.Name.ToStringShort}, {mainListener.Name.ToStringShort}_FullInfo_{mainSpeaker.Name.ToStringShort} said '{dialogueRecord.EventSummary}'";
 
             if (ModConfig.SeparateDialogueSift)
             {
@@ -245,7 +250,7 @@ namespace StoryRecognition
             }
 
             // Log the reply from the listener as well, for completeness
-            info = $"SL_Timestamp_{Find.TickManager.TicksGame}_Location_{mainListener.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainListener.Name.ToStringShort}, {mainSpeaker.Name.ToStringShort}_FullInfo_{mainListener.Name.ToStringShort} responded with '{dialogueRecord.Reply}'";
+            info = $"SL_Timestamp_{timestamp}_Location_{mainListener.Position}_ID_S{dialogueRecord.EventId}_Actors_{mainListener.Name.ToStringShort}, {mainSpeaker.Name.ToStringShort}_FullInfo_{mainListener.Name.ToStringShort} responded with '{dialogueRecord.Reply}'";
 
             /*
 #if SEPARATE_DIALOGUE_SIFT

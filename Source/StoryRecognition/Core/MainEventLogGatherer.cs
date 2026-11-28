@@ -303,7 +303,7 @@ namespace StoryRecognition
             else if (ModConfig.EnableSiftingChannelsTesting)
             {
                 // Uncomment to run on a fixed test scenario instead of a new dated folder
-                //ModPaths.SetLoggingFolder("C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\100PercentAC_OLD");
+                //ModPaths.SetLoggingFolder("C:\\GitRepos\\Sifting_Support_Python\\Test Scenarios\\SiftingChannels\\8_11_2026\\50PercentAC");
                 ModPaths.SetLoggingFolder(Path.Combine(GenFilePaths.SaveDataFolderPath, "SipportLogs", date));
             }
             else
