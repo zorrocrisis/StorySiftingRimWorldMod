@@ -6,6 +6,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
@@ -79,6 +80,9 @@ namespace StoryRecognition
                     startingTimeInSeconds = Time.time;
                 }
             }
+
+            if (IsMapLoaded)
+                RewriteBiosIfSomeoneJoined();
 
             // Needed to define name for battle after it has finished
             if (ModConfig.EnableBattleLogs)
@@ -336,9 +340,50 @@ namespace StoryRecognition
             WritePendingLines();
 
             // Characters bios
+            WriteCharacterBios();
+        }
+
+        // Colonists in the bios file as last written, and when to look for new ones next
+        private static HashSet<string> biosColonistIds = new HashSet<string>();
+        private static int nextBiosCheck = 0;
+        private const int BiosCheckIntervalTicks = 2500;   // one in-game hour
+
+        /// <summary>Writes the current colonists' bios to the session's character_bios.txt.</summary>
+        private static void WriteCharacterBios()
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(ModPaths.CharactersBiosFilePath));
             string bioInfo = $"Player's colony name: {Faction.OfPlayer.Name}\n\n" + ColonistsInfoUtils.GetCurrentColonistsFullInfo();
             System.IO.File.WriteAllText(ModPaths.CharactersBiosFilePath, bioInfo);
+            biosColonistIds = CurrentColonistIds();
+        }
+
+        private static HashSet<string> CurrentColonistIds() =>
+            new HashSet<string>(Find.ColonistBar.Entries.Where(e => e.pawn != null).Select(e => e.pawn.ThingID));
+
+        /// <summary>
+        /// The bios are written when the map loads, so a colonist who joins mid-session (a recruited
+        /// prisoner, an accepted refugee) would only be in the next session's bios. Once an in-game
+        /// hour, rewrite them if someone has joined since. Colonists who leave or die stay in until the next load.
+        /// </summary>
+        private static void RewriteBiosIfSomeoneJoined()
+        {
+            if (Find.TickManager.TicksGame < nextBiosCheck || ModPaths.LoggingFolder == null)
+                return;
+            nextBiosCheck = Find.TickManager.TicksGame + BiosCheckIntervalTicks;
+
+            try
+            {
+                var joined = CurrentColonistIds().Where(id => !biosColonistIds.Contains(id)).ToList();
+                if (joined.Count == 0)
+                    return;
+
+                WriteCharacterBios();
+                ModLog.Info("Events", $"Colonist(s) joined ({string.Join(", ", joined)}); character_bios.txt rewritten.");
+            }
+            catch (Exception ex)
+            {
+                ModLog.Warn("Events", $"Could not rewrite character_bios.txt: {ex}");
+            }
         }
 
         /// <summary>Resets per-session state and constructs the pipeline components (NarrativeGenerator, PythonBridge) for a newly loaded map.</summary>
