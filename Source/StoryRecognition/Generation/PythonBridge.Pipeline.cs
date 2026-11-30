@@ -150,7 +150,7 @@ namespace StoryRecognition.Generation
                 // The cast block covers the characters of the whole final pool
                 if (ModConfig.UseCastBlock)
                 {
-                    string castBlock = CastBuilder.BuildCastBlock(referenceLogs.Concat(anomalyLogs).ToList());
+                    string castBlock = CastBuilder.BuildCastBlock(referenceLogs.Concat(anomalyLogs).ToList(), matchNames: true);
                     await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
                     ModLog.Info("Pipeline", $"Cast block built: {castBlock}");
                 }

@@ -255,13 +255,19 @@ namespace StoryRecognition.Generation
                     yield return p;
         }
 
-        // Optional fallback: find named pawns that are mentioned in the log text but
-        // are not in the Actors field. Only named pawns are matched (humans and named
-        // animals), so generic labels like "hare" don't cause false hits.
+        // Find named pawns that are mentioned in the log text but are not in the Actors
+        // field (e.g. "Gallo" in "Lumi burying Gallo": a job's Actors holds only the pawn
+        // doing it). Only named pawns are matched (humans and named animals), so generic
+        // labels like "hare" don't cause false hits.
+        //
+        // Pawns on a map (alive or as a corpse) come first; world pawns (visitors who left,
+        // dead pawns kept by the world) are used only for names no map pawn has. A name a
+        // colonist has is never matched (the mention is the colonist), and a name shared by
+        // several pawns at the same level is skipped rather than guessed.
         private static List<string> ExtractIdsMentionedByName(List<string> logs)
         {
             var found = new List<string>();
-            var candidates = MapPawns().Concat(CorpsePawns()).Where(p => p.Name != null).ToList();
+            var candidates = NamedCandidates();
 
             foreach (var log in logs)
             {
@@ -269,13 +275,47 @@ namespace StoryRecognition.Generation
                 int cut = log.IndexOf(FullInfoMarker, StringComparison.Ordinal);
                 string text = cut >= 0 ? log.Substring(cut + FullInfoMarker.Length) : log;
 
-                foreach (var p in candidates)
+                foreach (var pair in candidates)
                 {
-                    if (found.Contains(p.ThingID)) continue;
-                    if (ContainsWord(text, p.LabelShort)) found.Add(p.ThingID);
+                    if (found.Contains(pair.Value.ThingID)) continue;
+                    if (ContainsWord(text, pair.Key)) found.Add(pair.Value.ThingID);
                 }
             }
             return found;
+        }
+
+        /// <summary>One pawn per short name that can be matched without ambiguity.</summary>
+        private static Dictionary<string, Pawn> NamedCandidates()
+        {
+            var onMap = MapPawns().Concat(CorpsePawns()).Where(p => p != null && p.Name != null)
+                                  .GroupBy(p => p.ThingID).Select(g => g.First()).ToList();
+            var mapIds = new HashSet<string>(onMap.Select(p => p.ThingID));
+            var inWorld = PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead
+                                     .Where(p => p != null && p.Name != null && !mapIds.Contains(p.ThingID))
+                                     .GroupBy(p => p.ThingID).Select(g => g.First()).ToList();
+
+            var colonistNames = new HashSet<string>(onMap.Concat(inWorld).Where(p => p.IsColonist)
+                                                         .Select(p => p.LabelShort));
+            var result = new Dictionary<string, Pawn>();
+
+            foreach (var tier in new[] { onMap, inWorld })
+            {
+                foreach (var group in tier.GroupBy(p => p.LabelShort))
+                {
+                    string name = group.Key;
+                    if (string.IsNullOrEmpty(name) || colonistNames.Contains(name) || result.ContainsKey(name))
+                        continue;
+                    if (group.Count() > 1)
+                    {
+                        ModLog.Info("Cast", $"Several pawns are called {name}; mentions of that name are left out of the cast.");
+                        result[name] = null;   // blocks the world tier from guessing too
+                        continue;
+                    }
+                    result[name] = group.First();
+                }
+            }
+
+            return result.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value);
         }
 
         private static bool ContainsWord(string text, string word)

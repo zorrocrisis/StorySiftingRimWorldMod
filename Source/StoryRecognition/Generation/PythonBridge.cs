@@ -232,7 +232,7 @@ namespace StoryRecognition.Generation
             if (ModConfig.UseCastBlock && !requestCount.HasValue)
             {
                 // Create cast list for final log pool, if available
-                string castBlock = CastBuilder.BuildCastBlock(result.FullLogs);
+                string castBlock = CastBuilder.BuildCastBlock(result.FullLogs, matchNames: true);
                 await SiftingOutputWriter.WriteCastBlockToFile(castBlock);
                 ModLog.Info("Python", $"Cast block built: {castBlock}");
             }
