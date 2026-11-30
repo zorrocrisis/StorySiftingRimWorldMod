@@ -37,15 +37,26 @@ namespace StoryRecognition.Patches
             // eaten or destroyed mid-job) makes RimWorld log "LabelNoCount on Corpse while Bugged"
             // as soon as the job report asks for its label. That's a logged error, not an
             // exception, so the try/catch below can't stop it: skip the job before asking.
-            if (HasBuggedCorpseTarget(__instance.curJob))
+            // The same goes for a minified (packed-up) thing with nothing inside, whose label
+            // throws a NullReferenceException in the report of a hauling job.
+            if (HasEmptyTarget(__instance.curJob))
             {
-                ModLog.Info("Events", $"Job {__instance.curJob.def.defName} of {pawnName} targets an empty corpse, not logged.");
+                ModLog.Info("Events", $"Job {__instance.curJob.def.defName} of {pawnName} targets an empty corpse or minified thing, not logged.");
                 return;
             }
 
             try
             {
                 string report = ShortenPawnLabels(__instance.curJob.GetReport(affectedPawn), __instance.curJob);
+
+                // Some jobs have an empty report (seen: a pawn's first job right after leaving a drop
+                // or transport pod). The log would be just the pawn's name, which says nothing.
+                if (string.IsNullOrWhiteSpace(report))
+                {
+                    ModLog.Info("Events", $"Job {__instance.curJob.def.defName} of {pawnName} has an empty report, not logged.");
+                    return;
+                }
+
                 string info = $"JOB_Timestamp_{timestamp}_Location_{affectedPawn.Position}_ID_J{ExtractLoadIdSuffix(__instance.curJob.GetUniqueLoadID())}_Actors_{actorID}_FullInfo_{pawnName} {report}";
                 LogTagProcessingAndStoring(info, IsOnScreen(affectedPawn.Position));
             }
@@ -98,12 +109,12 @@ namespace StoryRecognition.Patches
             }
         }
 
-        /// <summary>True if any of the job's targets is a corpse with no pawn inside.</summary>
-        private static bool HasBuggedCorpseTarget(Job job)
+        /// <summary>True if any of the job's targets is a corpse or minified thing with nothing inside.</summary>
+        private static bool HasEmptyTarget(Job job)
         {
             foreach (LocalTargetInfo target in new[] { job.targetA, job.targetB, job.targetC })
             {
-                if (target.Thing is Corpse corpse && corpse.Bugged)
+                if (IsEmpty(target.Thing))
                     return true;
             }
 
@@ -114,13 +125,16 @@ namespace StoryRecognition.Patches
 
                 foreach (LocalTargetInfo target in queue)
                 {
-                    if (target.Thing is Corpse corpse && corpse.Bugged)
+                    if (IsEmpty(target.Thing))
                         return true;
                 }
             }
 
             return false;
         }
+
+        private static bool IsEmpty(Thing thing) =>
+            (thing is Corpse corpse && corpse.Bugged) || (thing is RimWorld.MinifiedThing minified && minified.InnerThing == null);
 
         private static Pawn AsPawn(Thing thing) => thing as Pawn ?? (thing as Corpse)?.InnerPawn;
     }
